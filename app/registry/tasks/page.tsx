@@ -1,0 +1,118 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Clock, Inbox, ListTodo, TriangleAlert } from "lucide-react";
+import PageHeader from "@/app/shared/common/PageHeader";
+import { AppButton } from "@/app/shared/common/ActionButton";
+import { SharedBadge } from "@/app/shared/common/UIComponents";
+import { useMockUser } from "@/context/MockUserContext";
+import { VersionActions } from "@/components/registry/lifecycle";
+import { EnvBadge, KindBadge, PageShell, Panel, RegistryErrorPanel, StateBadge, person, shortId } from "@/components/registry/ui";
+import { useMyTasks, waitingFor, type TaskItem, type TaskSection } from "@/components/registry/tasks";
+
+const roleText = (roles: string[]) => roles.filter((r) => r !== "Registry.TenantContext" && r !== "Registry.Read").map((r) => r.replace("Registry.", "")).join(", ") || "Read only";
+
+/** One place per person: what their roles let them do next, so nobody has to search the lists. */
+export default function MyTasksPage() {
+  const { user, allows, settings } = useMockUser();
+  const { sections, count, loading, error, data } = useMyTasks(user, allows);
+  const actionable = sections.filter((s) => s.actionable);
+  const info = sections.filter((s) => !s.actionable);
+
+  return (
+    <PageShell>
+      <PageHeader title="My tasks" Icon={ListTodo}
+        subtitle={`What needs ${user.name} (${user.title}) now. Roles: ${roleText(user.roles)}.`} />
+
+      {!settings.enforceRoles && (
+        <div className="mb-4 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[12.5px] text-[#b54708] dark:border-[#5c4416] dark:bg-[#2d2210] dark:text-[#fcd34d]">
+          Roles are not enforced (Mock settings), so every section is shown. The separate-approver rule still applies.
+        </div>
+      )}
+      {error ? <RegistryErrorPanel error={error} /> : null}
+
+      {/* Summary chips: one per section, jump to it. */}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {actionable.map((section) => (
+          <a key={section.id} href={`#${section.id}`}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-semibold transition hover:-translate-y-0.5 ${section.items.length ? "border-[#f8c9c1] bg-[#fff8f6] text-[#c8341f] dark:border-[#5a2a20] dark:bg-[#2e1a16] dark:text-[#ffa48d]" : "border-[#e2e8f0] bg-white text-[#64748b] dark:border-[#303b4c] dark:bg-[#121517]"}`}>
+            {section.title}
+            <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] ${section.items.length ? "bg-[#f4513b] text-white" : "bg-[#f1f5f9] text-[#64748b] dark:bg-white/10"}`}>{loading && !data ? "…" : section.items.length}</span>
+          </a>
+        ))}
+      </div>
+
+      {!loading && sections.length === 0 && (
+        <Panel className="flex items-center gap-3">
+          <Inbox size={18} className="text-[#64748b]" aria-hidden="true" />
+          <p className="m-0 text-[13px]">{user.name} has no author, reviewer or release-manager role, so there is nothing to act on here. Switch user in the header.</p>
+        </Panel>
+      )}
+
+      {!loading && sections.length > 0 && count === 0 && (
+        <Panel className="mb-5 flex items-center gap-3">
+          <CheckCircle2 size={20} className="text-[#16a34a]" aria-hidden="true" />
+          <p className="m-0 text-[13px]"><strong>All caught up.</strong> Nothing needs {user.name} right now.</p>
+        </Panel>
+      )}
+
+      <div className="flex flex-col gap-5">
+        {actionable.map((section) => <Section key={section.id} section={section} loading={loading && !data} />)}
+        {info.map((section) => <Section key={section.id} section={section} loading={loading && !data} />)}
+      </div>
+    </PageShell>
+  );
+}
+
+function Section({ section, loading }: { section: TaskSection; loading: boolean }) {
+  return (
+    <Panel>
+      <div id={section.id} className="scroll-mt-24" />
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="m-0 text-[16px] font-semibold text-[#0f1e36] dark:text-[#e4eaf3]">{section.title}</h2>
+            <SharedBadge variant={section.actionable && section.items.length ? "default" : "secondary"} size="sm">{loading ? "…" : section.items.length}</SharedBadge>
+          </div>
+          <p className="m-0 mt-0.5 text-xs text-[#556274] dark:text-[#a3b1c7]">{section.description}</p>
+        </div>
+        <SharedBadge variant="outline" size="sm">{section.role}</SharedBadge>
+      </div>
+      {loading ? <p className="m-0 text-[12.5px] text-[#64748b]">Loading…</p>
+        : section.items.length === 0 ? <p className="m-0 rounded-xl border border-dashed border-[#d5dde8] px-4 py-5 text-center text-[12.5px] text-[#64748b] dark:border-[#3a4658]">Nothing here.</p>
+          : <ul className="m-0 list-none divide-y divide-[#f1f5f9] p-0 dark:divide-[#263040]">{section.items.map((item) => <TaskRow key={item.key} item={item} />)}</ul>}
+    </Panel>
+  );
+}
+
+function TaskRow({ item }: { item: TaskItem }) {
+  const v = item.version;
+  return (
+    <li className="flex flex-col gap-3 py-3.5 md:flex-row md:items-center md:justify-between">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          {v ? <KindBadge kind={v.kind} /> : item.release && <EnvBadge env={item.release.environment} size="sm" />}
+          <Link href={item.href} className="font-mono text-[13px] font-semibold text-[#0f1e36] hover:text-[#f4513b] dark:text-[#e4eaf3]">
+            {v ? `${v.name}@${v.version}` : `Release ${shortId(item.release?.releaseId)}`}
+          </Link>
+          {v && <StateBadge state={v.state} size="sm" />}
+        </div>
+        <p className="m-0 mt-1 text-[12px] text-[#556274] dark:text-[#a3b1c7]">
+          {item.release ? item.release.items.filter((i) => i.kind === "Agent").map((i) => `${i.name}@${i.version}`).join(", ") : item.note || "No change note"}
+          {v && <> · by {person(v.authoredBy)}</>}
+          <span className="ml-1 inline-flex items-center gap-1 text-[#64748b]"><Clock size={11} aria-hidden="true" /> waiting {waitingFor(item.since)}</span>
+        </p>
+        {item.blockers.length > 0 && (
+          <ul className="m-0 mt-1.5 list-none space-y-0.5 p-0">
+            {item.blockers.map((text) => <li key={text} className="flex items-start gap-1.5 text-[11.5px] text-[#b54708] dark:text-[#fcd34d]"><TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden="true" />{text}</li>)}
+          </ul>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Link href={item.href}><AppButton size="sm" variant="secondary">{item.action === "approve" ? "Review" : "Open"}</AppButton></Link>
+        {v && item.action && <VersionActions version={v} only={[item.action]} compact />}
+        {item.link && <Link href={item.link.href}><AppButton size="sm" variant="primary" trailingIcon={<ArrowRight size={13} aria-hidden="true" />}>{item.link.label}</AppButton></Link>}
+      </div>
+    </li>
+  );
+}

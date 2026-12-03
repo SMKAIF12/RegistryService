@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #f4513b;
+}
+
+@custom-variant dark (&:where([data-theme-mode="dark"], [data-theme-mode="dark"] *, .dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --portal-sidebar: #ffffff;
+  --field-hover-background: #fff8f6;
+}
+
+html[data-theme-mode='dark'] {
+  --field-hover-background: #302725;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+
+html[data-theme-mode='dark'] img[alt='iNextLabs'] {
+  filter: none !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Visible High-Contrast Scrollbars for Modals and Scroll Containers */
+.modal-scrollable {
+  overflow-y: auto !important;
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+.modal-scrollable::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.modal-scrollable::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 9999px;
+}
+
+.modal-scrollable::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+  background-clip: padding-box;
+}
+
+.modal-scrollable::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Light, thin scrollbars everywhere (the modal-scrollable helper above keeps its own, more visible style) */
+/* Standard properties would switch Chrome back to the heavy native bar, so they are a fallback only. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+}
+
+/* Reserve the bar's space so pages do not shift when content starts to scroll. */
+html {
+  scrollbar-gutter: stable;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  background-clip: padding-box;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+  background-clip: padding-box;
+}
+
+/* ── Premium type, canvas and floating-row tables ── */
+body {
+  font-feature-settings: 'cv11', 'ss03';
+  letter-spacing: -0.006em;
+}
+
+#main-content h1,
+#main-content h2,
+.mp-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  letter-spacing: -0.014em;
+}
+
+#main-content h1 { font-weight: 700; }
+
+#main-content .font-mono {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  letter-spacing: -0.01em;
+}
+
+.mp-canvas {
+  background:
+    radial-gradient(900px 420px at 100% -80px, rgba(244, 81, 59, 0.09), transparent 70%),
+    radial-gradient(900px 480px at 0% -120px, rgba(99, 102, 241, 0.08), transparent 70%),
+    linear-gradient(180deg, #f6f8fc 0%, #eff3f9 100%);
+}
+
+html[data-theme-mode='dark'] .mp-canvas {
+  background: radial-gradient(900px 420px at 100% -80px, rgba(244, 81, 59, 0.1), transparent 70%), #0d1117;
+}
+
+.mp-floating {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.mp-floating .MuiTableContainer-root {
+  width: auto;
+  margin: 0 -14px;
+  padding: 0 14px 14px;
+}
+
+.mp-floating table.MuiTable-root {
+  border-collapse: separate;
+  border-spacing: 0 9px;
+}
+
+.mp-floating thead tr.MuiTableRow-root { background: transparent; }
+
+.mp-floating thead th.MuiTableCell-root {
+  padding-top: 4px;
+  padding-bottom: 2px;
+  border: 0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mp-floating tbody tr.MuiTableRow-root {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(15, 30, 54, 0.05), 0 1px 2px rgba(15, 30, 54, 0.05), 0 10px 22px -14px rgba(15, 30, 54, 0.22);
+  transition: translate 200ms ease, box-shadow 200ms ease;
+}
+
+.mp-floating tbody tr.MuiTableRow-root > td.MuiTableCell-root {
+  height: 62px;
+  border: 0;
+  background: #ffffff;
+  transition: background-color 200ms ease;
+}
+
+.mp-floating tbody tr.MuiTableRow-root > td:first-of-type { border-radius: 14px 0 0 14px; padding-left: 22px; }
+.mp-floating tbody tr.MuiTableRow-root > td:last-of-type { border-radius: 0 14px 14px 0; }
+.mp-floating thead th.MuiTableCell-root:first-of-type { padding-left: 22px; }
+
+.mp-floating tbody tr.MuiTableRow-root:hover {
+  translate: 0 -2px;
+  box-shadow: 0 0 0 1px rgba(244, 81, 59, 0.28), 0 4px 8px rgba(15, 30, 54, 0.05), 0 22px 38px -18px rgba(244, 81, 59, 0.38);
+}
+
+.mp-floating tbody tr.MuiTableRow-root:hover > td.MuiTableCell-root { background: #fffcfb; box-shadow: none; }
+
+html[data-theme-mode='dark'] .mp-floating tbody tr.MuiTableRow-root > td.MuiTableCell-root { background: #161c25; }
+html[data-theme-mode='dark'] .mp-floating tbody tr.MuiTableRow-root { box-shadow: 0 0 0 1px #2a3442; }
+html[data-theme-mode='dark'] .mp-floating thead th.MuiTableCell-root { color: #94a3b8; }
+
+/* ── Premium surface motion, shared by tables, cards, detail pages and wizards ── */
+@keyframes mp-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mp-rise { animation: mp-rise 320ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+.mp-fade { animation: mp-fade 220ms ease-out; }
+
+.mp-hero {
+  background:
+    radial-gradient(560px 200px at 0% 0%, rgba(244, 81, 59, 0.1), transparent 70%),
+    radial-gradient(420px 200px at 100% 0%, rgba(99, 102, 241, 0.07), transparent 70%),
+    #ffffff;
+}
+
+html[data-theme-mode='dark'] .mp-hero {
+  background: radial-gradient(560px 200px at 0% 0%, rgba(244, 81, 59, 0.16), transparent 70%), #121517;
+}
+
+/* ── Shell / login motion (ported from the premium revamp) ── */
+@keyframes ix-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Time left on a notification. */
+@keyframes mp-toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
