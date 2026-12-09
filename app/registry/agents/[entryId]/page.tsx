@@ -17,6 +17,7 @@ import type { Release, VersionSummary } from "@/lib/registry/types";
 import { ActionDialog, Digest, EnvBadge, Labels, PageShell, RegistryErrorPanel, StateBadge, formatDate, person, shortId, ActiveBadge, RevokedBadge } from "@/components/registry/ui";
 import { deploymentsByEntry, loadAliases } from "@/components/registry/data";
 import { AuditList } from "@/components/registry/AuditList";
+import { SHOW_DELIVERY } from "@/lib/features";
 
 type Tab = "overview" | "versions" | "releases" | "activity" | "settings";
 
@@ -80,7 +81,7 @@ export default function AgentDetailPage() {
         tabs={[
           { id: "overview", label: "Overview" },
           { id: "versions", label: `Versions (${versions.length})` },
-          { id: "releases", label: `Releases (${releases.length})` },
+          ...(SHOW_DELIVERY ? [{ id: "releases", label: `Releases (${releases.length})` }] : []),
           { id: "activity", label: "Activity" },
           { id: "settings", label: "Settings" },
         ]}
@@ -114,7 +115,7 @@ export default function AgentDetailPage() {
               <DetailCard title="Live in" description="Aliases that point at a release holding this agent.">
                 {live.length ? live.map((item) => (
                   <FieldRow key={item.environment + item.alias} label={`${item.environment}/${item.alias}`}>
-                    <span className="inline-flex items-center gap-2"><span className="font-mono">{item.version}</span>{item.revoked && <RevokedBadge />}<Link href={`/registry/releases/${item.releaseId}`} className="text-xs text-[#f4513b]">release {shortId(item.releaseId)}</Link></span>
+                    <span className="inline-flex items-center gap-2"><span className="font-mono">{item.version}</span>{item.revoked && <RevokedBadge />}{SHOW_DELIVERY && <Link href={`/registry/releases/${item.releaseId}`} className="text-xs text-[#f4513b]">release {shortId(item.releaseId)}</Link>}</span>
                   </FieldRow>
                 )) : <p className="m-0 text-xs italic text-[#64748b]">Not released to any managed alias.</p>}
               </DetailCard>
@@ -127,7 +128,7 @@ export default function AgentDetailPage() {
             onRowClick={(row) => router.push(`/registry/agents/${entryId}/versions/${row.version}`)} emptyMessage="No versions." />
         )}
 
-        {tab === "releases" && (
+        {SHOW_DELIVERY && tab === "releases" && (
           <DynamicTable<Release & Record<string, unknown>> rows={releases as (Release & Record<string, unknown>)[]} columns={releaseColumns} idField="releaseId" hidePagination
             onRowClick={(row) => router.push(`/registry/releases/${row.releaseId}`)} emptyMessage="This agent is in no release yet." />
         )}

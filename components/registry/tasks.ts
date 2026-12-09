@@ -5,6 +5,7 @@ import { useRegistryQuery } from "@/lib/registry/hooks";
 import type { Entry, Kind, Release, VersionState, VersionSummary } from "@/lib/registry/types";
 import type { MockUser, RegistryAction } from "@/lib/mockUsers";
 import { loadAliases, type AliasWithRelease } from "./data";
+import { SHOW_DELIVERY } from "@/lib/features";
 
 const KINDS: Kind[] = ["Agent", "ModelProfile", "Tool", "Policy", "Connector", "PoolPolicy"];
 
@@ -108,6 +109,9 @@ export function buildSections(data: TaskData, user: MockUser, allows: (action: R
       title: "Ready to publish", description: "Approved. Publishing freezes the body and seals the digest. Dependencies must be published first.",
       items: data.versions.filter((v) => v.state === "APPROVED").map((v) => item(v, { action: "publish", blockers: blockersOf(v) })).sort(byWait),
     });
+  }
+
+  if (allows("publish") && SHOW_DELIVERY) {
     const released = new Set(data.releases.filter((r) => !r.revokedAt).flatMap((r) => r.items.map((i) => i.versionId)));
     sections.push({
       id: "release", role: "Release manager", actionable: true,

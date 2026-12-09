@@ -49,7 +49,7 @@ export default function EnvironmentsPage() {
       <Notice tone="info">The Registry has no “list aliases” route. This page reads the alias the portal manages ({MANAGED_ALIASES.join(", ")}, as in the guide's prod/live) with <span className="font-mono">GET /environments/{"{env}"}/aliases/{"{alias}"}</span>, and builds history from the changes feed.</Notice>
       {(query.error || error) && <RegistryErrorPanel error={query.error ?? error} onClose={() => setError(null)} />}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
         {ENVIRONMENTS.map((environment) => (
           <section key={environment} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e8edf3] bg-[#f8fafc]/70 p-3 dark:border-[#303b4c] dark:bg-white/[0.02]">
             <div className="flex items-center justify-between px-1 pt-1">
@@ -72,7 +72,7 @@ export default function EnvironmentsPage() {
               }
               const { alias, release } = found;
               return (
-                <article key={name} className="mp-rise rounded-xl border border-[#e8edf3] bg-white p-4 shadow-[0_1px_2px_rgba(15,30,54,0.04),0_14px_30px_-24px_rgba(15,30,54,0.3)] dark:border-[#303b4c] dark:bg-[#121517]">
+                <article key={name} className="mp-rise flex flex-1 flex-col rounded-xl border border-[#e8edf3] bg-white p-4 shadow-[0_1px_2px_rgba(15,30,54,0.04),0_14px_30px_-24px_rgba(15,30,54,0.3)] dark:border-[#303b4c] dark:bg-[#121517]">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="m-0 font-mono text-[14px] font-bold text-[#0f1e36] dark:text-[#e4eaf3]">{environment}/{name}</p>
@@ -80,7 +80,7 @@ export default function EnvironmentsPage() {
                     </div>
                     {release?.revokedAt ? <RevokedBadge /> : <SharedBadge variant="success" size="sm">Serving</SharedBadge>}
                   </div>
-                  <Link href={`/registry/releases/${alias.releaseId}`} className="mt-3 block rounded-lg border border-[#f1f5f9] bg-[#fcfdfe] p-2.5 transition hover:border-[#f4b4aa] dark:border-[#263040] dark:bg-white/[0.02]">
+                  <Link href={`/registry/releases/${alias.releaseId}`} className="mt-3 block flex-1 rounded-lg border border-[#f1f5f9] bg-[#fcfdfe] p-2.5 transition hover:border-[#f4b4aa] dark:border-[#263040] dark:bg-white/[0.02]">
                     <span className="block text-[11px] text-[#64748b]">Release <span className="font-mono">{shortId(alias.releaseId)}</span> · {release?.items.length ?? 0} items</span>
                     <span className="mt-1 flex flex-wrap gap-1">
                       {release?.items.filter((item) => item.kind === "Agent").map((item) => <SharedBadge key={item.versionId} variant="outline" size="sm">{item.name}@{item.version}</SharedBadge>)}

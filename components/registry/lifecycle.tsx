@@ -7,6 +7,7 @@ import { AppButton } from "@/app/shared/common/ActionButton";
 import { useMockUser } from "@/context/MockUserContext";
 import { registry } from "@/lib/registry/api";
 import { useAction } from "@/lib/registry/hooks";
+import { SHOW_DELIVERY } from "@/lib/features";
 import type { Version, VersionState, VersionSummary } from "@/lib/registry/types";
 import { ActionDialog, formatDate, person, refText, RegistryErrorPanel, StateBadge } from "./ui";
 
@@ -76,7 +77,7 @@ export function NextStepNotice({ version, releaseHref }: { version: Version | Ve
       case "APPROVED":
         return { text: "publish this version", mine: allows("publish"), who: "a release manager" };
       case "PUBLISHED":
-        return version.kind === "Agent" ? { text: "add it to a release, then promote the alias", mine: allows("publish"), who: "a release manager" } : null;
+        return SHOW_DELIVERY && version.kind === "Agent" ? { text: "add it to a release, then promote the alias", mine: allows("publish"), who: "a release manager" } : null;
       default:
         return null;
     }

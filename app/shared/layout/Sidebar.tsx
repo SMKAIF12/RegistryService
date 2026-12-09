@@ -15,6 +15,7 @@ import {
 import { Bot, Boxes, BrainCircuit, Rocket, Package, Layers, Activity, ListTodo } from "lucide-react";
 import { useMockUser } from "@/context/MockUserContext";
 import { useMyTasks } from "@/components/registry/tasks";
+import { SHOW_DELIVERY } from "@/lib/features";
 type Permission = string;
 import { AppIcon } from "@/app/shared/icons";
 import { ICON_STROKE, iconSize, layout, motion } from "@/app/theme";
@@ -55,14 +56,16 @@ export const navSections: NavSection[] = [
       { label: "Components", href: "/registry/components", icon: itemIcon(Boxes) },
     ],
   },
-  {
-    title: "Delivery",
-    icon: sectionIcon(Rocket),
-    children: [
-      { label: "Releases", href: "/registry/releases", icon: itemIcon(Package) },
-      { label: "Environments", href: "/registry/environments", icon: itemIcon(Layers) },
-    ],
-  },
+  ...(SHOW_DELIVERY
+    ? [{
+        title: "Delivery",
+        icon: sectionIcon(Rocket),
+        children: [
+          { label: "Releases", href: "/registry/releases", icon: itemIcon(Package) },
+          { label: "Environments", href: "/registry/environments", icon: itemIcon(Layers) },
+        ],
+      }]
+    : []),
   {
     title: "Audit & Changes",
     href: "/registry/audit",

@@ -15,6 +15,7 @@ import { LifecycleStepper, NextStepNotice, VersionActions } from "@/components/r
 import { Digest, IssueList, JsonBlock, KindBadge, Notice, PageShell, RegistryErrorPanel, StateBadge, formatDate, person, refText, Panel, EnvBadge } from "@/components/registry/ui";
 import { deploymentsByEntry, loadAliases } from "@/components/registry/data";
 import { AuditList } from "@/components/registry/AuditList";
+import { SHOW_DELIVERY } from "@/lib/features";
 
 type Tab = "spec" | "dependencies" | "dependents" | "json" | "history";
 
@@ -58,7 +59,7 @@ export default function VersionDetailPage() {
           <>
             <AppButton variant="secondary" icon={<CopyPlus size={14} aria-hidden="true" />} disabled={!allows("author")} tooltip={allows("author") ? undefined : "Needs Registry.Author"}
               onClick={() => router.push(`/registry/agents/${entryId}/versions/new?from=${version.version}`)}>New version from this</AppButton>
-            {version.state === "PUBLISHED" && (
+            {SHOW_DELIVERY && version.state === "PUBLISHED" && (
               <AppButton variant="secondary" icon={<Package size={14} aria-hidden="true" />} disabled={!allows("publish")} tooltip={allows("publish") ? undefined : "Needs Registry.Publish"}
                 onClick={() => router.push(`/registry/releases/new?agent=${entry.name}&version=${version.version}`)}>Add to release</AppButton>
             )}
@@ -93,7 +94,7 @@ export default function VersionDetailPage() {
                 <div className="mt-2"><IssueList issues={version.validation.issues} /></div>
               </Notice>
             )}
-            {version.state === "PUBLISHED" && !live.length && <Notice tone="info">Published but not in any live alias. Add it to a release and promote the alias to run it.</Notice>}
+            {SHOW_DELIVERY && version.state === "PUBLISHED" && !live.length &&<Notice tone="info">Published but not in any live alias. Add it to a release and promote the alias to run it.</Notice>}
           </>
         }
       >
