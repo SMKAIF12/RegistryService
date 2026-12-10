@@ -29,7 +29,7 @@ export interface MockSettings {
   latency: number;
 }
 
-const DB_KEY = "registry-mock-db-v2";
+const DB_KEY = "registry-mock-db-v3";
 const SETTINGS_KEY = "registry-mock-settings-v1";
 export const MOCK_CHANGE_EVENT = "registry-mock-change";
 

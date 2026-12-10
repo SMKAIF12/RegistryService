@@ -135,7 +135,7 @@ export default function AgentDetailPage() {
 
         {tab === "activity" && (
           audit === null
-            ? <p className="m-0 text-[13px] text-[#64748b]">The audit trail needs Registry.Audit. Switch to Kavya (admin) or Ravi (security officer) in the header.</p>
+            ? <p className="m-0 text-[13px] text-[#64748b]">The audit trail needs Registry.Audit or Registry.Admin. Switch to Kavya (admin) in the header.</p>
             : <AuditList events={audit} />
         )}
 

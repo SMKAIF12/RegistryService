@@ -105,7 +105,7 @@ function NewRelease() {
     <WizardLayout mode="create" entityName="Release" title="Create Release" subtitle="Seal exact published versions for one environment. The server adds every dependency at its pinned version."
       icon={<Package size={20} />} steps={steps} activeStepId={step} onStepChange={goTo} onExit={() => router.push("/registry/releases")} exitLabel="Back to Releases"
       onNext={() => (errors[step] ? setShown((s) => new Set(s).add(step)) : goTo(stepDefs[index + 1].id))} onSubmit={submit} submitting={busy === "create"} submitLabel="Seal Release"
-      submitDisabled={!allows("publish")} submitDisabledReason="Needs Registry.Publish. Switch to Karthik or Kavya."
+      submitDisabled={!allows("publish")} submitDisabledReason="Needs Registry.Publish. Switch to Arjun or Kavya."
       errors={shown.has(step) ? errors[step] ?? [] : []} headerAside={<EnvBadge env={environment} />}
       notice={error ? <RegistryErrorPanel error={error} onClose={() => setError(null)} /> : undefined}>
       {step === "environment" && (

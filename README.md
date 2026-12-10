@@ -33,7 +33,10 @@ The sidebar is the portal's own (Dashboard, Platform, Engage AI, Docs AI, Insigh
 
 ## Try these flows
 
-1. **Separation of duties.** Act as *Priya* (author) and open `hr-policy-helper@1.0.0`: Approve is disabled. Switch to *Arjun* and approve it, then switch to *Karthik* and publish it.
+Mock users (switch in the header): *Priya*, Author; *Arjun*, Approve + Publish; *Kavya*, Admin + SecurityOfficer (Admin is allowed on every route, so she can do everything, including revoke and audit).
+
+
+1. **Separation of duties.** Act as *Priya* (author) and open `hr-policy-helper@1.0.0`: Approve is disabled. Switch to *Arjun* (reviewer and release manager) and approve it, then publish it. Kavya can approve too, but not a version she wrote or last edited.
 2. **Dependency not published.** `vendor-onboarding@2.0.0` pins `o3-reasoning@0.9.0`, which is only APPROVED. Validate fails with `DEPENDENCY_NOT_PUBLISHED`. Publish the profile in Agent Registry ▸ Components ▸ Model profiles, then validate again.
 3. **Release and promote.** Publish `invoice-assistant@1.2.0`, create a release for `stg`, then promote `stg/live`. Roll back from the `stg/live` card at the top of Releases.
 4. **Revoke.** (The Revoke page is hidden for now: set `SHOW_EMERGENCY_STOP = true` in `lib/features.ts`.) As *Kavya* (admin), open **Revoke** in the sidebar and pick the tool `send-email@1.0.0`: the impact shows `prod/live` and `stg/live` stopping and `email-triage@2.0.0` built on it. Revoke it. Step 3 suggests the older prod release (email triage 1.0, without send-email) for `prod/live`; `stg` has no good release, so it links to creating one. For a bad bundle, switch to **A release** instead.

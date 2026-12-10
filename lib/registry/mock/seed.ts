@@ -6,9 +6,7 @@ import { referencesOf, type MockDb } from "./store";
 const SCOPE = { productLine: "docsai", namespace: "default" };
 const PRIYA = "priya";
 const ARJUN = "arjun";
-const KARTHIK = "karthik";
 const ADMIN = "kavya";
-const SEC = "ravi";
 
 const at = (day: string, time = "09:00") => `2026-${day}T${time}:00.000Z`;
 const plusHours = (iso: string, hours: number) => new Date(new Date(iso).getTime() + hours * 3600_000).toISOString();
@@ -78,15 +76,15 @@ export function buildSeed(): MockDb {
         // Dependencies carry the digest they had when this version was published.
         version.dependencies = dependencies.map((dep) => ({ ...dep, digest: db.versions.find((item) => item.kind === dep.kind && item.name === dep.name && item.version === dep.version)?.digest }));
         version.digest = computeDigest(version);
-        version.publishedBy = KARTHIK; version.publishedAt = publishedAt; version.revision++;
+        version.publishedBy = ARJUN; version.publishedAt = publishedAt; version.revision++;
         entry.lastPublishedVersion = def.v;
         entry.updatedAt = publishedAt;
-        log("version.publish", resource, KARTHIK, publishedAt);
+        log("version.publish", resource, ARJUN, publishedAt);
         emit("registry.version.published.v1", resource, publishedAt, { entryId: entry.entryId, versionId: version.versionId, kind, name, version: def.v, digest: version.digest });
       }
       if (def.state === "DEPRECATED" || def.state === "RETIRED") {
         version.deprecatedAt = def.endedAt; version.revision++;
-        log("version.deprecate", resource, KARTHIK, def.endedAt!);
+        log("version.deprecate", resource, ARJUN, def.endedAt!);
         emit("registry.version.deprecated.v1", resource, def.endedAt!, { entryId: entry.entryId, versionId: version.versionId, kind, name, version: def.v, digest: version.digest });
       }
       if (def.state === "REVOKED") {
@@ -192,7 +190,7 @@ export function buildSeed(): MockDb {
     const item: Release = {
       releaseId: uuidFrom(`release/${key}`), environment, items: versions.map(releaseItemOf), manifestDigest: "",
       runtimeProfile: "python-agent-runtime-v1", bindings: environment === "prod" ? prodBindings : { "sharepoint-connector": { connectionId: `conn-sp-${environment}` }, "outlook-connector": { connectionId: `conn-mail-${environment}` } },
-      createdBy: KARTHIK, createdAt: created, ...extra,
+      createdBy: ARJUN, createdAt: created, ...extra,
     };
     item.manifestDigest = manifestDigestOf(item);
     db.releases.push(item);
@@ -212,15 +210,15 @@ export function buildSeed(): MockDb {
 
   r4.revokedAt = at("11-13"); r4.revokedReason = "Wrong mailbox binding sent test mail to customers.";
   db.epoch++;
-  log("release.revoke", `Release/${r4.releaseId}`, SEC, r4.revokedAt);
+  log("release.revoke", `Release/${r4.releaseId}`, ADMIN, r4.revokedAt);
   emit("registry.release.revoked.v1", `Release/${r4.releaseId}`, r4.revokedAt, { releaseId: r4.releaseId, environment: "dev", manifestDigest: r4.manifestDigest, reason: r4.revokedReason });
 
   const alias = (environment: Release["environment"], name: string, history: Release[], times: string[]) => {
     history.forEach((item, index) => {
-      log("alias.move", `Alias/${environment}/${name}`, KARTHIK, times[index]);
+      log("alias.move", `Alias/${environment}/${name}`, ARJUN, times[index]);
       emit("registry.alias.promoted.v1", `Alias/${environment}/${name}`, times[index], { environment, alias: name, releaseId: item.releaseId, previousReleaseId: history[index - 1]?.releaseId ?? null, revision: index + 1 });
     });
-    db.aliases.push({ environment, alias: name, releaseId: history[history.length - 1].releaseId, revision: history.length, updatedBy: KARTHIK, updatedAt: times[times.length - 1] });
+    db.aliases.push({ environment, alias: name, releaseId: history[history.length - 1].releaseId, revision: history.length, updatedBy: ARJUN, updatedAt: times[times.length - 1] });
   };
   alias("prod", "live", [r1, r5], [at("11-10", "15:00"), at("11-24", "16:00")]);
   alias("stg", "live", [r2], [at("11-28", "10:00")]);

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { MOCK_USERS, can, type MockUser, type RegistryAction } from "@/lib/mockUsers";
+import { DEFAULT_USER, MOCK_USERS, can, type MockUser, type RegistryAction } from "@/lib/mockUsers";
 import { setCaller } from "@/lib/registry/api";
 import { CALLER_CHANGE_EVENT } from "@/lib/registry/hooks";
 import { getSettings, MOCK_CHANGE_EVENT, type MockSettings } from "@/lib/registry/mock/store";
@@ -18,10 +18,10 @@ const STORAGE_KEY = "registry-mock-user";
 const MockUserContext = createContext<MockUserValue | undefined>(undefined);
 
 // The first render always uses the admin, so the server and client renders match.
-setCaller({ actor: MOCK_USERS[3].id, roles: MOCK_USERS[3].roles });
+setCaller({ actor: DEFAULT_USER.id, roles: DEFAULT_USER.roles });
 
 export function MockUserProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [userId, setUserId] = useState(MOCK_USERS[3].id);
+  const [userId, setUserId] = useState(DEFAULT_USER.id);
   const [settings, setSettings] = useState<MockSettings>({ enforceRoles: true, outage: false, latency: 350 });
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export function MockUserProvider({ children }: Readonly<{ children: React.ReactN
     return () => window.removeEventListener(MOCK_CHANGE_EVENT, sync);
   }, []);
 
-  const user = MOCK_USERS.find((item) => item.id === userId) ?? MOCK_USERS[3];
+  const user = MOCK_USERS.find((item) => item.id === userId) ?? DEFAULT_USER;
   // Set before children render, so their first call goes out as this user.
   setCaller({ actor: user.id, roles: user.roles });
 

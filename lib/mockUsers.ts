@@ -9,14 +9,19 @@ export interface MockUser {
 
 const base: RegistryRole[] = ["Registry.TenantContext", "Registry.Read"];
 
-/** One person per role, so separation of duties can be tried: the author cannot approve their own version. */
+/**
+ * Three people, roles grouped by job: the author writes, the reviewer approves and publishes, the admin
+ * does everything else (Admin is allowed on every route, including revoke and audit) and is the security officer.
+ * Separation of duties still applies: the author or last editor of a version cannot approve it.
+ */
 export const MOCK_USERS: MockUser[] = [
   { id: "priya", name: "Priya", title: "Agent author", roles: [...base, "Registry.Author"] },
-  { id: "arjun", name: "Arjun", title: "Reviewer", roles: [...base, "Registry.Approve"] },
-  { id: "karthik", name: "Karthik", title: "Release manager", roles: [...base, "Registry.Publish"] },
-  { id: "kavya", name: "Kavya", title: "Registry admin", roles: [...base, "Registry.Author", "Registry.Approve", "Registry.Publish", "Registry.Admin", "Registry.Audit"] },
-  { id: "ravi", name: "Ravi", title: "Security officer", roles: [...base, "Registry.SecurityOfficer", "Registry.Audit"] },
+  { id: "arjun", name: "Arjun", title: "Reviewer & release manager", roles: [...base, "Registry.Approve", "Registry.Publish"] },
+  { id: "kavya", name: "Kavya", title: "Registry admin & security officer", roles: [...base, "Registry.Admin", "Registry.SecurityOfficer"] },
 ];
+
+/** Who the app acts as on first open. */
+export const DEFAULT_USER: MockUser = MOCK_USERS.find((user) => user.id === "kavya")!;
 
 export const userName = (id?: string) => MOCK_USERS.find((user) => user.id === id)?.name ?? id ?? "";
 

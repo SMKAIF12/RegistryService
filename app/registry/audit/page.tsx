@@ -59,7 +59,7 @@ function AuditTrail() {
   if (!allows("audit")) {
     return (
       <Panel className="flex items-center gap-3"><Lock size={18} className="text-[#64748b]" aria-hidden="true" />
-        <p className="m-0 text-[13px]">The audit trail needs <span className="font-mono">Registry.Audit</span> or <span className="font-mono">Registry.Admin</span>. Switch to Kavya (admin) or Ravi (security officer) in the header.</p>
+        <p className="m-0 text-[13px]">The audit trail needs <span className="font-mono">Registry.Audit</span> or <span className="font-mono">Registry.Admin</span>. Switch to Kavya (admin) in the header.</p>
       </Panel>
     );
   }
