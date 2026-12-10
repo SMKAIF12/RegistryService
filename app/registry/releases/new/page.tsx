@@ -17,6 +17,7 @@ import type { Environment, Kind, Ref, Version } from "@/lib/registry/types";
 import { Digest, Endpoint, EnvBadge, JsonBlock, KindBadge, Notice, RegistryErrorPanel, StateBadge, shortId } from "@/components/registry/ui";
 import { useCatalog, type Catalog } from "@/components/registry/useCatalog";
 import { loadAliases } from "@/components/registry/data";
+import { useBack } from "@/components/registry/backLink";
 
 const ALL_KINDS: Kind[] = ["Agent", "PoolPolicy", "ModelProfile", "Tool", "Policy", "Connector"];
 const RUNTIME_PROFILES = ["python-agent-runtime-v1"];
@@ -61,6 +62,7 @@ function NewRelease() {
   const [step, setStep] = useState<StepId>("environment");
   const [shown, setShown] = useState(new Set<StepId>());
   const [idempotencyKey] = useState(newIdempotencyKey);
+  const back = useBack("/registry/releases", "Releases");
   const { busy, error, setError, run } = useAction();
 
   const chosenRoots = roots.filter((item) => item.name && item.version);
@@ -94,7 +96,7 @@ function NewRelease() {
   async function submit() {
     if (Object.keys(errors).length) { setShown(new Set(stepDefs.map((s) => s.id))); return; }
     const result = await run("create", () => registry().createRelease(body, idempotencyKey), (value) => `Release sealed for ${value.environment} with ${value.items.length} items`);
-    if (result) router.push(`/registry/releases/${result.releaseId}?promote=1`);
+    if (result) router.push(back.keep(`/registry/releases/${result.releaseId}?promote=1`));
   }
 
   const agents = catalog.data?.Agent ?? [];
@@ -103,7 +105,7 @@ function NewRelease() {
 
   return (
     <WizardLayout mode="create" entityName="Release" title="Create Release" subtitle="Seal exact published versions for one environment. The server adds every dependency at its pinned version."
-      icon={<Package size={20} />} steps={steps} activeStepId={step} onStepChange={goTo} onExit={() => router.push("/registry/releases")} exitLabel="Back to Releases"
+      icon={<Package size={20} />} steps={steps} activeStepId={step} onStepChange={goTo} onExit={() => router.push(back.href)} exitLabel={`Back to ${back.label}`}
       onNext={() => (errors[step] ? setShown((s) => new Set(s).add(step)) : goTo(stepDefs[index + 1].id))} onSubmit={submit} submitting={busy === "create"} submitLabel="Seal Release"
       submitDisabled={!allows("publish")} submitDisabledReason="Needs Registry.Publish. Switch to Arjun or Kavya."
       errors={shown.has(step) ? errors[step] ?? [] : []} headerAside={<EnvBadge env={environment} />}

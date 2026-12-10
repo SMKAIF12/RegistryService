@@ -36,7 +36,12 @@ export function kindFromSlug(slug: string | undefined): Kind | undefined {
   return COMPONENT_KINDS.find((kind) => KIND_SLUG[kind] === slug);
 }
 
-/** Link to a component's page, opening its drawer when an entry is given. */
+/** The kind's table, or one component's detail page when an entry is given. */
 export function componentHref(kind: Kind, entryId?: string) {
-  return `/registry/components/${KIND_SLUG[kind]}${entryId ? `?entry=${entryId}` : ""}`;
+  return `/registry/components/${KIND_SLUG[kind]}${entryId ? `/${entryId}` : ""}`;
+}
+
+/** One component version's detail page. */
+export function componentVersionHref(kind: Kind, entryId: string, version: string) {
+  return `/registry/components/${KIND_SLUG[kind]}/${entryId}/versions/${version}`;
 }

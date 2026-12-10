@@ -84,6 +84,15 @@ export function NextStepNotice({ version, releaseHref }: { version: Version | Ve
     }
   })();
   if (!step) return null;
+  // Failed only because a pinned version is not published yet: the fix is someone else's publish, or an edit.
+  const issues = version.state === "DRAFT" && version.validation?.ok === false ? version.validation.issues : [];
+  if (issues.length && issues.every((issue) => issue.code === "DEPENDENCY_NOT_PUBLISHED")) {
+    return (
+      <div role="status" className="mb-4 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[13px] text-[#b54708] dark:border-[#5c4416] dark:bg-[#2d2210] dark:text-[#fcd34d]">
+        <strong>Blocked by a dependency:</strong> something this version pins is not published yet (details below). Ask someone with Publish to publish it, then validate again. Or edit the draft to pin a version that is already published.
+      </div>
+    );
+  }
   return (
     <div role="status" className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[13px] ${step.mine ? "border-[#abefc6] bg-[#ecfdf3] text-[#067647] dark:border-[#1f5133] dark:bg-[#0f2a1c] dark:text-[#75e0a2]" : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] dark:border-[#303b4c] dark:bg-white/5 dark:text-[#a3b1c7]"}`}>
       <span>{step.mine ? <><strong>Your turn:</strong> {step.text}.</> : <><strong>Waiting for {step.who}</strong> to {step.text}.</>}</span>

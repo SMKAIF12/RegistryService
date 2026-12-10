@@ -11,6 +11,7 @@ import { useMockUser } from "@/context/MockUserContext";
 import { VersionActions } from "@/components/registry/lifecycle";
 import { EnvBadge, KindBadge, PageShell, Panel, RegistryErrorPanel, StateBadge, person, shortId } from "@/components/registry/ui";
 import { useMyTasks, waitingFor, type TaskItem, type TaskSection } from "@/components/registry/tasks";
+import { withBack } from "@/components/registry/backLink";
 
 const roleText = (roles: string[]) => roles.filter((r) => r !== "Registry.TenantContext" && r !== "Registry.Read").map((r) => r.replace("Registry.", "")).join(", ") || "Read only";
 
@@ -102,19 +103,21 @@ function Section({ section, loading }: { section: TaskSection; loading: boolean 
             <p className="m-0 text-[12px] text-[#64748b]">Nothing in this list needs you right now.</p>
           </div>
         )
-          : <ul className="m-0 list-none divide-y divide-[#f1f5f9] p-0 dark:divide-[#263040]">{section.items.map((item) => <TaskRow key={item.key} item={item} />)}</ul>}
+          : <ul className="m-0 list-none divide-y divide-[#f1f5f9] p-0 dark:divide-[#263040]">{section.items.map((item) => <TaskRow key={item.key} item={item} back={`/registry/tasks?tab=${section.id}`} />)}</ul>}
     </Panel>
   );
 }
 
-function TaskRow({ item }: { item: TaskItem }) {
+/** Every link carries ?back=…, so Back on the opened page returns to this tab. */
+function TaskRow({ item, back }: { item: TaskItem; back: string }) {
   const v = item.version;
+  const href = withBack(item.href, back);
   return (
     <li className="flex flex-col gap-3 py-3.5 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           {v ? <KindBadge kind={v.kind} /> : item.release && <EnvBadge env={item.release.environment} size="sm" />}
-          <Link href={item.href} className="font-mono text-[13px] font-semibold text-[#0f1e36] hover:text-[#f4513b] dark:text-[#e4eaf3]">
+          <Link href={href} className="font-mono text-[13px] font-semibold text-[#0f1e36] hover:text-[#f4513b] dark:text-[#e4eaf3]">
             {v ? `${v.name}@${v.version}` : `Release ${shortId(item.release?.releaseId)}`}
           </Link>
           {v && <StateBadge state={v.state} size="sm" />}
@@ -131,9 +134,9 @@ function TaskRow({ item }: { item: TaskItem }) {
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Link href={item.href}><AppButton size="sm" variant="secondary">{item.action === "approve" ? "Review" : "Open"}</AppButton></Link>
+        <Link href={href}><AppButton size="sm" variant="secondary">{item.action === "approve" ? "Review" : "Open"}</AppButton></Link>
         {v && item.action && <VersionActions version={v} only={[item.action]} compact />}
-        {item.link && <Link href={item.link.href}><AppButton size="sm" variant="primary" trailingIcon={<ArrowRight size={13} aria-hidden="true" />}>{item.link.label}</AppButton></Link>}
+        {item.link && <Link href={withBack(item.link.href, back)}><AppButton size="sm" variant="primary" trailingIcon={<ArrowRight size={13} aria-hidden="true" />}>{item.link.label}</AppButton></Link>}
       </div>
     </li>
   );

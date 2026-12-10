@@ -6,7 +6,7 @@ import type { Entry, Kind, Release, VersionState, VersionSummary } from "@/lib/r
 import type { MockUser, RegistryAction } from "@/lib/mockUsers";
 import { loadAliases, type AliasWithRelease } from "./data";
 import { SHOW_DELIVERY } from "@/lib/features";
-import { componentHref } from "./componentKinds";
+import { componentVersionHref } from "./componentKinds";
 
 const KINDS: Kind[] = ["Agent", "ModelProfile", "Tool", "Policy", "Connector", "PoolPolicy"];
 
@@ -59,7 +59,7 @@ export async function loadTaskData(): Promise<TaskData> {
 }
 
 export function versionHref(version: { kind: Kind; entryId: string; version: string }) {
-  return version.kind === "Agent" ? `/registry/agents/${version.entryId}/versions/${version.version}` : componentHref(version.kind, version.entryId);
+  return version.kind === "Agent" ? `/registry/agents/${version.entryId}/versions/${version.version}` : componentVersionHref(version.kind, version.entryId, version.version);
 }
 
 /** Builds the role-based work list for one user. Sections the user's roles do not allow are left out. */
@@ -132,7 +132,7 @@ export function buildSections(data: TaskData, user: MockUser, allows: (action: R
         const root = r.items.find((i) => i.kind === "Agent");
         return {
           key: r.releaseId, release: r, entry: root ? entryOf(root.entryId) : data.entries[0], href: `/registry/releases/${r.releaseId}`,
-          link: { label: "Promote", href: `/registry/releases/${r.releaseId}?promote=1` }, blockers: [], note: r.notes, since: r.createdAt,
+          link: { label: "Make live", href: `/registry/releases/${r.releaseId}?promote=1` }, blockers: [], note: r.notes, since: r.createdAt,
         };
       }).sort(byWait),
     });

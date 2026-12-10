@@ -3,20 +3,20 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Box, CircularProgress, TextField } from "@mui/material";
+import { Box, CircularProgress } from "@mui/material";
 import { CopyPlus, Pencil } from "lucide-react";
 import { DangerZone, DetailCard, DetailGrid, DetailPageLayout, FieldRow, CodeValue } from "@/app/shared/detail/DetailLayout";
 import DynamicTable, { type TableColumn } from "@/app/shared/table/Table";
 import { AppButton } from "@/app/shared/common/ActionButton";
-import FieldLabel from "@/app/shared/common/FieldLabel";
 import ConfirmDialog from "@/app/shared/common/ConfirmDialog";
 import { useMockUser } from "@/context/MockUserContext";
 import { registry } from "@/lib/registry/api";
 import { useAction, useRegistryQuery } from "@/lib/registry/hooks";
 import type { Release, VersionSummary } from "@/lib/registry/types";
-import { ActionDialog, Digest, EnvBadge, Labels, PageShell, RegistryErrorPanel, StateBadge, formatDate, person, shortId, ActiveBadge, RevokedBadge } from "@/components/registry/ui";
+import { Digest, EnvBadge, Labels, PageShell, RegistryErrorPanel, StateBadge, formatDate, person, shortId, ActiveBadge, RevokedBadge } from "@/components/registry/ui";
 import { deploymentsByEntry, loadAliases } from "@/components/registry/data";
 import { AuditList } from "@/components/registry/AuditList";
+import { EditEntryDialog } from "@/components/registry/EditEntryDialog";
 import { SHOW_DELIVERY } from "@/lib/features";
 
 type Tab = "overview" | "versions" | "releases" | "activity" | "settings";
@@ -146,40 +146,12 @@ export default function AgentDetailPage() {
         )}
       </DetailPageLayout>
 
-      <EditEntryDialog open={editOpen} entry={entry} busy={busy === "edit"} onCancel={() => setEditOpen(false)}
+      <EditEntryDialog open={editOpen} entry={entry} kindLabel="agent" busy={busy === "edit"} onCancel={() => setEditOpen(false)}
         onSave={async (body) => { const result = await run("edit", () => registry().updateEntry(entryId, body), "Agent details saved"); if (result) setEditOpen(false); }} />
       <ConfirmDialog open={deleteOpen} title={`Delete ${entry.name}?`} confirmLabel="Delete agent" onCancel={() => setDeleteOpen(false)}
         onConfirm={async () => { setDeleteOpen(false); const ok = await run("delete", () => registry().deleteEntry(entryId).then(() => true), `Agent "${entry.name}" deleted`); if (ok) router.push("/registry/agents"); }}>
         DELETE /entries/{"{entryId}"}. The Registry refuses it while the agent is in use. This cannot be undone.
       </ConfirmDialog>
     </PageShell>
-  );
-}
-
-function EditEntryDialog({ open, entry, busy, onCancel, onSave }: { open: boolean; entry: { displayName?: string; description?: string; owner?: string; labels?: string[]; revision: number }; busy: boolean; onCancel: () => void; onSave: (body: { expectedRevision: number; displayName: string; description: string; owner: string; labels: string[] }) => void }) {
-  const [form, setForm] = useState({ displayName: "", description: "", owner: "", labels: "" });
-  return (
-    <ActionDialog open={open} title="Edit agent details" description={<>PATCH /entries/{"{entryId}"} with expectedRevision {entry.revision}. Versions are not changed.</>} confirmLabel="Save" busy={busy}
-      onCancel={onCancel} onConfirm={() => onSave({ expectedRevision: entry.revision, displayName: form.displayName, description: form.description, owner: form.owner, labels: form.labels.split(",").map((item) => item.trim()).filter(Boolean) })}>
-      <EditFields entry={entry} open={open} onChange={setForm} />
-    </ActionDialog>
-  );
-}
-
-function EditFields({ entry, open, onChange }: { entry: { displayName?: string; description?: string; owner?: string; labels?: string[] }; open: boolean; onChange: (form: { displayName: string; description: string; owner: string; labels: string }) => void }) {
-  const [form, setForm] = useState({ displayName: entry.displayName ?? "", description: entry.description ?? "", owner: entry.owner ?? "", labels: (entry.labels ?? []).join(", ") });
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) { const next = { displayName: entry.displayName ?? "", description: entry.description ?? "", owner: entry.owner ?? "", labels: (entry.labels ?? []).join(", ") }; setForm(next); onChange(next); }
-  }
-  const update = (key: keyof typeof form, value: string) => { const next = { ...form, [key]: value }; setForm(next); onChange(next); };
-  return (
-    <div className="grid gap-3">
-      <div><FieldLabel htmlFor="e-display">Display name</FieldLabel><TextField id="e-display" fullWidth value={form.displayName} onChange={(event) => update("displayName", event.target.value)} /></div>
-      <div><FieldLabel htmlFor="e-desc">Description</FieldLabel><TextField id="e-desc" fullWidth multiline minRows={2} value={form.description} onChange={(event) => update("description", event.target.value)} /></div>
-      <div><FieldLabel htmlFor="e-owner">Owner</FieldLabel><TextField id="e-owner" fullWidth value={form.owner} onChange={(event) => update("owner", event.target.value)} /></div>
-      <div><FieldLabel htmlFor="e-labels" help="Comma separated. key or key=value, lower case.">Labels</FieldLabel><TextField id="e-labels" fullWidth value={form.labels} onChange={(event) => update("labels", event.target.value.toLowerCase())} /></div>
-    </div>
   );
 }

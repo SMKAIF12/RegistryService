@@ -9,6 +9,7 @@ import FieldLabel from "@/app/shared/common/FieldLabel";
 import { AppButton, IconAction } from "@/app/shared/common/ActionButton";
 import { SharedBadge } from "@/app/shared/common/UIComponents";
 import { newIdempotencyKey, registry } from "@/lib/registry/api";
+import { useBack } from "./backLink";
 import { useAction } from "@/lib/registry/hooks";
 import type { AgentSpec, Entry, Kind, Version, VersionRef } from "@/lib/registry/types";
 import { useMockUser } from "@/context/MockUserContext";
@@ -67,6 +68,8 @@ export default function AgentWizard({ mode }: { mode: AgentWizardMode }) {
   const [shown, setShown] = useState<Set<StepId>>(new Set());
   const [labelDraft, setLabelDraft] = useState("");
   const [idempotencyKey] = useState(newIdempotencyKey);
+  // Keeps ?back=… (e.g. from My tasks) on the version page this wizard returns to.
+  const back = useBack("", "");
   const { busy, error, setError, run } = useAction();
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -135,15 +138,15 @@ export default function AgentWizard({ mode }: { mode: AgentWizardMode }) {
     } else if (mode.kind === "newVersion") {
       const result = await run("submit", () => api.createVersion(mode.entry.entryId, { version: form.version, spec: spec as unknown as Record<string, unknown>, changeNote: form.changeNote || undefined }, idempotencyKey),
         (value) => `Version ${value.version} created as DRAFT`);
-      if (result) router.push(`/registry/agents/${mode.entry.entryId}/versions/${result.version}`);
+      if (result) router.push(back.keep(`/registry/agents/${mode.entry.entryId}/versions/${result.version}`));
     } else {
       const result = await run("submit", () => api.updateVersion(mode.entry.entryId, mode.version.version, { expectedRevision: mode.version.revision, spec: spec as unknown as Record<string, unknown>, changeNote: form.changeNote }),
         (value) => `Version ${value.version} saved. It is DRAFT again.`);
-      if (result) router.push(`/registry/agents/${mode.entry.entryId}/versions/${result.version}`);
+      if (result) router.push(back.keep(`/registry/agents/${mode.entry.entryId}/versions/${result.version}`));
     }
   }
 
-  const exitHref = mode.kind === "create" ? "/registry/agents" : mode.kind === "edit" ? `/registry/agents/${mode.entry.entryId}/versions/${mode.version.version}` : `/registry/agents/${mode.entry.entryId}`;
+  const exitHref = mode.kind === "create" ? "/registry/agents" : mode.kind === "edit" ? back.keep(`/registry/agents/${mode.entry.entryId}/versions/${mode.version.version}`) : `/registry/agents/${mode.entry.entryId}`;
   const requestPreview = mode.kind === "create"
     ? { endpoint: { method: "POST", path: "/agents" }, body: { name: form.name, displayName: form.displayName || undefined, description: form.description || undefined, owner: form.owner || undefined, labels: form.labels, version: form.version, changeNote: form.changeNote || undefined, agentSpec: specOf(form) } }
     : mode.kind === "newVersion"

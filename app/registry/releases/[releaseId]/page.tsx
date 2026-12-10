@@ -16,7 +16,8 @@ import { ActionDialog, ActiveBadge, Digest, EnvBadge, JsonBlock, KindBadge, Noti
 import { loadAliases } from "@/components/registry/data";
 import { MoveAliasDialog } from "@/components/registry/MoveAliasDialog";
 import { SHOW_EMERGENCY_STOP, SHOW_ENVIRONMENTS_PAGE } from "@/lib/features";
-import { componentHref } from "@/components/registry/componentKinds";
+import { componentVersionHref } from "@/components/registry/componentKinds";
+import { useBack } from "@/components/registry/backLink";
 
 type Tab = "items" | "bindings" | "json";
 
@@ -27,6 +28,7 @@ function ReleaseDetail() {
   const [tab, setTab] = useState<Tab>("items");
   const [promoteOpen, setPromoteOpen] = useState(useSearchParams().get("promote") === "1");
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const back = useBack("/registry/releases", "All Releases");
   const { busy, error, setError, run } = useAction();
 
   const query = useRegistryQuery(async () => {
@@ -49,7 +51,7 @@ function ReleaseDetail() {
 
   return (
     <>
-      <DetailPageLayout backLabel="All Releases" onBack={() => router.push("/registry/releases")} breadcrumbDetail={shortId(release.releaseId)} idPrefix="release"
+      <DetailPageLayout backLabel={back.label} onBack={() => router.push(back.href)} breadcrumbDetail={shortId(release.releaseId)} idPrefix="release"
         title={`Release ${shortId(release.releaseId)}`} subtitle={release.notes} avatar={release.environment.toUpperCase()}
         status={release.revokedAt ? <RevokedBadge /> : <ActiveBadge label="Sealed" />} badges={<EnvBadge env={release.environment} />}
         actions={!release.revokedAt && (
@@ -75,7 +77,7 @@ function ReleaseDetail() {
           <DetailGrid>
             <div className="lg:col-span-2">
               <DynamicTable<ReleaseItem & Record<string, unknown>> rows={release.items as (ReleaseItem & Record<string, unknown>)[]} columns={columns} idField="versionId" hidePagination
-                onRowClick={(row) => (row.kind === "Agent" ? router.push(`/registry/agents/${row.entryId}/versions/${row.version}`) : router.push(componentHref(row.kind, row.entryId)))} />
+                onRowClick={(row) => (row.kind === "Agent" ? router.push(`/registry/agents/${row.entryId}/versions/${row.version}`) : router.push(componentVersionHref(row.kind, row.entryId, row.version)))} />
             </div>
             <DetailCard title="Release" description="Sealed: never edited, only revoked.">
               <FieldRow label="Release ID"><CodeValue>{release.releaseId}</CodeValue></FieldRow>

@@ -16,6 +16,7 @@ import { Digest, IssueList, JsonBlock, KindBadge, Notice, PageShell, RegistryErr
 import { deploymentsByEntry, loadAliases } from "@/components/registry/data";
 import { AuditList } from "@/components/registry/AuditList";
 import { SHOW_DELIVERY } from "@/lib/features";
+import { useBack } from "@/components/registry/backLink";
 
 type Tab = "spec" | "dependencies" | "dependents" | "json" | "history";
 
@@ -26,6 +27,7 @@ export default function VersionDetailPage() {
   const router = useRouter();
   const { allows } = useMockUser();
   const [tab, setTab] = useState<Tab>("spec");
+  const back = useBack(`/registry/agents/${entryId}`, "");
 
   const query = useRegistryQuery(async () => {
     const api = registry();
@@ -51,7 +53,7 @@ export default function VersionDetailPage() {
   return (
     <PageShell breadcrumbs={false}>
       <DetailPageLayout
-        backLabel={entry.displayName || entry.name} onBack={() => router.push(`/registry/agents/${entryId}`)} breadcrumbDetail={`v${version.version}`} idPrefix="version"
+        backLabel={back.label || entry.displayName || entry.name} onBack={() => router.push(back.href)} breadcrumbDetail={`v${version.version}`} idPrefix="version"
         title={`${entry.name}@${version.version}`} subtitle={version.changeNote || spec.description} avatar={entry.displayName || entry.name}
         status={<StateBadge state={version.state} />}
         badges={<>{live.map((item) => <EnvBadge key={item.environment + item.alias} env={item.environment} />)}<span className="font-mono text-[11px] text-[#64748b]">rev {version.revision}</span></>}
@@ -80,12 +82,12 @@ export default function VersionDetailPage() {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="m-0 text-[16px] font-semibold text-[#0f1e36] dark:text-[#e4eaf3]">Lifecycle</h2>
-                  <p className="m-0 mt-0.5 text-xs text-[#556274] dark:text-[#a3b1c7]">One step at a time. Validate and approve need different people; publish freezes the body.</p>
+                  <p className="m-0 mt-0.5 text-xs text-[#556274] dark:text-[#a3b1c7]">One step at a time. The approver must be someone other than the author or last editor; publishing freezes the body.</p>
                 </div>
               </div>
               <LifecycleStepper version={version} />
               <div className="mt-4 border-t border-[#f1f5f9] pt-4 dark:border-[#263040]">
-                <VersionActions version={version} editHref={`/registry/agents/${entryId}/versions/${version.version}/edit`} onChanged={onChanged} liveIn={live.map((item) => item.environment.toUpperCase())} />
+                <VersionActions version={version} editHref={back.keep(`/registry/agents/${entryId}/versions/${version.version}/edit`)} onChanged={onChanged} liveIn={live.map((item) => item.environment.toUpperCase())} />
               </div>
             </Panel>
             {version.validation && !version.validation.ok && (

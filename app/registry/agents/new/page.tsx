@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import PortalLayout from "@/app/shared/layout/PortalLayout";
 import AgentWizard from "@/components/registry/AgentWizard";
 
@@ -7,7 +8,7 @@ import AgentWizard from "@/components/registry/AgentWizard";
 export default function NewAgentPage() {
   return (
     <PortalLayout showBreadcrumbs={false}>
-      <AgentWizard mode={{ kind: "create" }} />
+      <Suspense fallback={null}><AgentWizard mode={{ kind: "create" }} /></Suspense>
     </PortalLayout>
   );
 }
