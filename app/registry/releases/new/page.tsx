@@ -3,25 +3,24 @@
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MenuItem, Select, TextField } from "@mui/material";
-import { Bot, Check, ClipboardCheck, Layers, Link2, Package, Plus, Trash2 } from "lucide-react";
+import { Bot, ClipboardCheck, Layers, Link2, Package, Plus, Trash2 } from "lucide-react";
 import PortalLayout from "@/app/shared/layout/PortalLayout";
 import WizardLayout, { ReviewCard, ReviewGrid, WizardSection, type WizardStep } from "@/app/shared/wizard/WizardLayout";
 import FieldLabel from "@/app/shared/common/FieldLabel";
 import { AppButton, IconAction } from "@/app/shared/common/ActionButton";
 import { SharedBadge } from "@/app/shared/common/UIComponents";
 import { useMockUser } from "@/context/MockUserContext";
-import { ENVIRONMENTS, MANAGED_ALIASES, newIdempotencyKey, registry } from "@/lib/registry/api";
+import { ENVIRONMENTS, newIdempotencyKey, registry } from "@/lib/registry/api";
 import { SHOW_POOL_POLICIES } from "@/lib/features";
-import { useAction, useRegistryQuery } from "@/lib/registry/hooks";
+import { useAction } from "@/lib/registry/hooks";
 import type { Environment, Kind, Ref, Version } from "@/lib/registry/types";
-import { Digest, Endpoint, EnvBadge, JsonBlock, KindBadge, Notice, RegistryErrorPanel, StateBadge, shortId } from "@/components/registry/ui";
+import { ActionDialog, Digest, Endpoint, EnvBadge, JsonBlock, KindBadge, Notice, RegistryErrorPanel, StateBadge } from "@/components/registry/ui";
 import { useCatalog, type Catalog } from "@/components/registry/useCatalog";
-import { loadAliases } from "@/components/registry/data";
 import { useBack } from "@/components/registry/backLink";
 
 const ALL_KINDS: Kind[] = ["Agent", "PoolPolicy", "ModelProfile", "Tool", "Policy", "Connector"];
 const RUNTIME_PROFILES = ["python-agent-runtime-v1"];
-type StepId = "environment" | "items" | "bindings" | "review";
+type StepId = "items" | "bindings" | "review";
 
 /** The dependency closure the server will add, computed in the browser for the preview. */
 function previewClosure(catalog: Catalog | undefined, roots: Ref[]) {
@@ -45,12 +44,12 @@ function NewRelease() {
   const params = useSearchParams();
   const { allows } = useMockUser();
   const catalog = useCatalog(ALL_KINDS);
-  // What is live in each environment now, so the environment cards say more than a name.
-  const envQuery = useRegistryQuery(async () => {
-    const [aliases, releases] = await Promise.all([loadAliases(), registry().listReleases({ limit: 100 })]);
-    return { aliases, releases: releases.items };
-  }, []);
-  const [environment, setEnvironment] = useState<Environment>("dev");
+  // The environment is asked in a popup when the page opens (or comes from ?env=), not in a wizard step.
+  const envParam = params.get("env") as Environment | null;
+  const [environment, setEnvironment] = useState<Environment>(envParam && ENVIRONMENTS.includes(envParam) ? envParam : "dev");
+  const [envChosen, setEnvChosen] = useState(Boolean(envParam && ENVIRONMENTS.includes(envParam)));
+  const [envDialogOpen, setEnvDialogOpen] = useState(!envChosen);
+  const [draftEnv, setDraftEnv] = useState<Environment>(environment);
   const [roots, setRoots] = useState<Ref[]>(() => {
     const agent = params.get("agent");
     const version = params.get("version");
@@ -59,7 +58,7 @@ function NewRelease() {
   const [runtimeProfile, setRuntimeProfile] = useState(RUNTIME_PROFILES[0]);
   const [bindings, setBindings] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
-  const [step, setStep] = useState<StepId>("environment");
+  const [step, setStep] = useState<StepId>("items");
   const [shown, setShown] = useState(new Set<StepId>());
   const [idempotencyKey] = useState(newIdempotencyKey);
   const back = useBack("/registry/releases", "Releases");
@@ -84,7 +83,6 @@ function NewRelease() {
   };
 
   const stepDefs = [
-    { id: "environment" as const, label: "Environment", description: "Where it will run", icon: <Layers size={15} /> },
     { id: "items" as const, label: "Agents", description: "Root items; dependencies are added", icon: <Bot size={15} /> },
     { id: "bindings" as const, label: "Runtime & bindings", description: "Runtime lane and connections", icon: <Link2 size={15} /> },
     { id: "review" as const, label: "Review", description: "Check the sealed list", icon: <ClipboardCheck size={15} /> },
@@ -100,49 +98,21 @@ function NewRelease() {
   }
 
   const agents = catalog.data?.Agent ?? [];
-  const envState = envQuery.data;
   const pools = catalog.data?.PoolPolicy ?? [];
 
   return (
+    <>
     <WizardLayout mode="create" entityName="Release" title="Create Release" subtitle="Seal exact published versions for one environment. The server adds every dependency at its pinned version."
       icon={<Package size={20} />} steps={steps} activeStepId={step} onStepChange={goTo} onExit={() => router.push(back.href)} exitLabel={`Back to ${back.label}`}
       onNext={() => (errors[step] ? setShown((s) => new Set(s).add(step)) : goTo(stepDefs[index + 1].id))} onSubmit={submit} submitting={busy === "create"} submitLabel="Seal Release"
       submitDisabled={!allows("publish")} submitDisabledReason="Needs Registry.Publish. Switch to Arjun or Kavya."
-      errors={shown.has(step) ? errors[step] ?? [] : []} headerAside={<EnvBadge env={environment} />}
+      errors={shown.has(step) ? errors[step] ?? [] : []} headerAside={
+        <span className="inline-flex items-center gap-2">
+          <EnvBadge env={environment} />
+          <button type="button" onClick={() => { setDraftEnv(environment); setEnvDialogOpen(true); }} className="cursor-pointer border-0 bg-transparent p-0 text-[12px] font-semibold text-[#f4513b] hover:underline">Change</button>
+        </span>
+      }
       notice={error ? <RegistryErrorPanel error={error} onClose={() => setError(null)} /> : undefined}>
-      {step === "environment" && (
-        <WizardSection title="Environment" description="A release is built for one environment and can only go live there." id="env">
-          <div role="radiogroup" aria-label="Environment" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {ENVIRONMENTS.map((env) => {
-              const active = environment === env;
-              const live = envState?.aliases.find((item) => item.alias.environment === env && item.alias.alias === MANAGED_ALIASES[0]);
-              const liveAgents = live?.release?.items.filter((item) => item.kind === "Agent").map((item) => `${item.name} ${item.version}`) ?? [];
-              const releaseCount = envState?.releases.filter((item) => item.environment === env).length;
-              return (
-                <button key={env} type="button" role="radio" aria-checked={active} onClick={() => setEnvironment(env)}
-                  className={`flex min-h-[150px] cursor-pointer flex-col rounded-2xl border p-4 text-left transition ${active
-                    ? "border-[#f4513b] bg-[#fff8f6] shadow-[0_0_0_3px_rgba(244,81,59,0.12)] dark:bg-[#2e1a16]"
-                    : "border-[#e2e8f0] bg-white hover:border-[#f4b4aa] dark:border-[#303b4c] dark:bg-[#121517]"}`}>
-                  <span className="flex w-full items-center justify-between">
-                    <EnvBadge env={env} />
-                    <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full border-2 ${active ? "border-[#f4513b] bg-[#f4513b] text-white" : "border-[#cbd5e1] dark:border-[#475569]"}`}>{active && <Check size={12} strokeWidth={3} />}</span>
-                  </span>
-                  <span className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-[#94a3b8]">Live now</span>
-                  {!envState ? <span className="mt-1 text-[12.5px] text-[#64748b]">Loading…</span>
-                    : live ? (
-                      <>
-                        <span className="mt-1 font-mono text-[13px] font-bold text-[#0f1e36] dark:text-[#e4eaf3]">{shortId(live.alias.releaseId)}</span>
-                        <span className="mt-0.5 line-clamp-2 text-[12px] text-[#556274] dark:text-[#a3b1c7]">{liveAgents.join(" · ") || "No agents"}</span>
-                      </>
-                    ) : <span className="mt-1 text-[12.5px] text-[#64748b]">Nothing live yet</span>}
-                  <span className="mt-auto pt-3 text-[11px] text-[#94a3b8]">{releaseCount === undefined ? "" : `${releaseCount} release${releaseCount === 1 ? "" : "s"} so far`}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="m-0 mt-4 text-[12.5px] text-[#556274] dark:text-[#a3b1c7]">After you seal it, you can make this release live in <strong>{environment.toUpperCase()}</strong>. It can never run in another environment.</p>
-        </WizardSection>
-      )}
 
       {step === "items" && (
         <WizardSection title={SHOW_POOL_POLICIES ? "Agents and pool policies" : "Agents"} description="Pick the root items. Only PUBLISHED versions are offered; the server adds model profiles, tools, policies and connectors." id="items"
@@ -211,7 +181,7 @@ function NewRelease() {
         <>
           <Notice tone="info">After sealing, make it live in {environment.toUpperCase()} to run it. The release itself can never be edited.</Notice>
           <ReviewGrid>
-            <ReviewCard title="Release" onEdit={() => goTo("environment")} rows={[["Environment", <EnvBadge key="e" env={environment} />], ["Runtime profile", runtimeProfile], ["Notes", notes]]} />
+            <ReviewCard title="Release" onEdit={() => { setDraftEnv(environment); setEnvDialogOpen(true); }} rows={[["Environment", <EnvBadge key="e" env={environment} />], ["Runtime profile", runtimeProfile], ["Notes", notes]]} />
             <ReviewCard title="Root items" onEdit={() => goTo("items")} hasError={Boolean(errors.items)} rows={chosenRoots.map((item) => [item.kind, `${item.name}@${item.version}`])} />
           </ReviewGrid>
           <ClosureTable closure={closure} />
@@ -222,6 +192,17 @@ function NewRelease() {
         </>
       )}
     </WizardLayout>
+      <ActionDialog open={envDialogOpen} title={envChosen ? "Change environment" : "Create a release for…"} icon={<Layers />} confirmLabel={envChosen ? "Change" : "Continue"}
+        description="A release is sealed for one environment and can only be made live there."
+        onCancel={() => (envChosen ? setEnvDialogOpen(false) : router.push(back.href))}
+        onConfirm={() => { setEnvironment(draftEnv); setEnvChosen(true); setEnvDialogOpen(false); }}>
+        <FieldLabel htmlFor="release-env">Environment *</FieldLabel>
+        <Select id="release-env" fullWidth value={draftEnv} onChange={(event) => setDraftEnv(event.target.value as Environment)}
+          renderValue={(value) => <EnvBadge env={value as Environment} size="sm" />}>
+          {ENVIRONMENTS.map((env) => <MenuItem key={env} value={env}><EnvBadge env={env} size="sm" /></MenuItem>)}
+        </Select>
+      </ActionDialog>
+    </>
   );
 }
 
