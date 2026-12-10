@@ -4,11 +4,11 @@ import { closureOf, computeDigest, manifestDigestOf, releaseItemOf } from "./log
 import { referencesOf, type MockDb } from "./store";
 
 const SCOPE = { productLine: "docsai", namespace: "default" };
-const PRIYA = "priya@acme.example";
-const ARJUN = "arjun@acme.example";
-const KARTHIK = "karthik@acme.example";
-const ADMIN = "kavya@acme.example";
-const SEC = "ravi@acme.example";
+const PRIYA = "priya";
+const ARJUN = "arjun";
+const KARTHIK = "karthik";
+const ADMIN = "kavya";
+const SEC = "ravi";
 
 const at = (day: string, time = "09:00") => `2026-${day}T${time}:00.000Z`;
 const plusHours = (iso: string, hours: number) => new Date(new Date(iso).getTime() + hours * 3600_000).toISOString();

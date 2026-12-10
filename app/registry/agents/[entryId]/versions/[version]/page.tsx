@@ -85,7 +85,7 @@ export default function VersionDetailPage() {
               </div>
               <LifecycleStepper version={version} />
               <div className="mt-4 border-t border-[#f1f5f9] pt-4 dark:border-[#263040]">
-                <VersionActions version={version} editHref={`/registry/agents/${entryId}/versions/${version.version}/edit`} onChanged={onChanged} compact />
+                <VersionActions version={version} editHref={`/registry/agents/${entryId}/versions/${version.version}/edit`} onChanged={onChanged} liveIn={live.map((item) => item.environment.toUpperCase())} />
               </div>
             </Panel>
             {version.validation && !version.validation.ok && (
@@ -94,7 +94,7 @@ export default function VersionDetailPage() {
                 <div className="mt-2"><IssueList issues={version.validation.issues} /></div>
               </Notice>
             )}
-            {SHOW_DELIVERY && version.state === "PUBLISHED" && !live.length &&<Notice tone="info">Published but not in any live alias. Add it to a release and promote the alias to run it.</Notice>}
+            {SHOW_DELIVERY && version.state === "PUBLISHED" && !live.length &&<Notice tone="info">Published but not live anywhere. Add it to a release and make that release live to run it.</Notice>}
           </>
         }
       >

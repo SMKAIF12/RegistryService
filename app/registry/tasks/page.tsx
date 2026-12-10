@@ -1,6 +1,8 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, CheckCircle2, Clock, Inbox, ListTodo, TriangleAlert } from "lucide-react";
 import PageHeader from "@/app/shared/common/PageHeader";
 import { AppButton } from "@/app/shared/common/ActionButton";
@@ -14,10 +16,20 @@ const roleText = (roles: string[]) => roles.filter((r) => r !== "Registry.Tenant
 
 /** One place per person: what their roles let them do next, so nobody has to search the lists. */
 export default function MyTasksPage() {
+  return <Suspense fallback={null}><MyTasks /></Suspense>;
+}
+
+function MyTasks() {
+  const router = useRouter();
+  const params = useSearchParams();
   const { user, allows, settings } = useMockUser();
   const { sections, count, loading, error, data } = useMyTasks(user, allows);
-  const actionable = sections.filter((s) => s.actionable);
-  const info = sections.filter((s) => !s.actionable);
+  const ordered = [...sections.filter((s) => s.actionable), ...sections.filter((s) => !s.actionable)];
+  const waiting = loading && !data;
+  // The tab in the URL, else the first tab with work in it, else the first tab.
+  const requested = params.get("tab");
+  const selected = ordered.find((s) => s.id === requested) ?? ordered.find((s) => s.actionable && s.items.length) ?? ordered[0];
+  const choose = (id: string) => router.replace(`/registry/tasks?tab=${id}`, { scroll: false });
 
   return (
     <PageShell>
@@ -31,16 +43,24 @@ export default function MyTasksPage() {
       )}
       {error ? <RegistryErrorPanel error={error} /> : null}
 
-      {/* Summary chips: one per section, jump to it. */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {actionable.map((section) => (
-          <a key={section.id} href={`#${section.id}`}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-semibold transition hover:-translate-y-0.5 ${section.items.length ? "border-[#f8c9c1] bg-[#fff8f6] text-[#c8341f] dark:border-[#5a2a20] dark:bg-[#2e1a16] dark:text-[#ffa48d]" : "border-[#e2e8f0] bg-white text-[#64748b] dark:border-[#303b4c] dark:bg-[#121517]"}`}>
-            {section.title}
-            <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] ${section.items.length ? "bg-[#f4513b] text-white" : "bg-[#f1f5f9] text-[#64748b] dark:bg-white/10"}`}>{loading && !data ? "…" : section.items.length}</span>
-          </a>
-        ))}
-      </div>
+      {/* One tab per section; only the selected section is shown. */}
+      {ordered.length > 0 && (
+        <div role="tablist" aria-label="Task lists" className="mb-5 flex flex-nowrap gap-0.5 overflow-x-auto rounded-2xl border border-[#e2e8f0] bg-white p-1.5 [scrollbar-width:thin] dark:border-[#303b4c] dark:bg-[#121517]">
+          {ordered.map((section) => {
+            const active = section.id === selected?.id;
+            const hot = section.actionable && section.items.length > 0;
+            return (
+              <button key={section.id} type="button" role="tab" id={`tab-${section.id}`} aria-selected={active} aria-controls="task-panel" onClick={() => choose(section.id)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border-0 px-3 py-2 text-[12.5px] font-semibold transition ${active
+                  ? "bg-[#fff0ec] text-[#c8341f] shadow-[inset_0_0_0_1px_#f8c9c1] dark:bg-[#f4513b]/15 dark:text-[#ffa48d] dark:shadow-none"
+                  : "bg-transparent text-[#556274] hover:bg-[#f8fafc] hover:text-[#0f1e36] dark:text-[#a3b1c7] dark:hover:bg-white/5"}`}>
+                {section.title}
+                <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] ${hot ? "bg-[#f4513b] text-white" : "bg-[#f1f5f9] text-[#64748b] dark:bg-white/10"}`}>{waiting ? "…" : section.items.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {!loading && sections.length === 0 && (
         <Panel className="flex items-center gap-3">
@@ -56,10 +76,7 @@ export default function MyTasksPage() {
         </Panel>
       )}
 
-      <div className="flex flex-col gap-5">
-        {actionable.map((section) => <Section key={section.id} section={section} loading={loading && !data} />)}
-        {info.map((section) => <Section key={section.id} section={section} loading={loading && !data} />)}
-      </div>
+      {selected && <div id="task-panel" role="tabpanel" aria-labelledby={`tab-${selected.id}`}><Section section={selected} loading={waiting} /></div>}
     </PageShell>
   );
 }
@@ -67,7 +84,6 @@ export default function MyTasksPage() {
 function Section({ section, loading }: { section: TaskSection; loading: boolean }) {
   return (
     <Panel>
-      <div id={section.id} className="scroll-mt-24" />
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -79,7 +95,13 @@ function Section({ section, loading }: { section: TaskSection; loading: boolean 
         <SharedBadge variant="outline" size="sm">{section.role}</SharedBadge>
       </div>
       {loading ? <p className="m-0 text-[12.5px] text-[#64748b]">Loading…</p>
-        : section.items.length === 0 ? <p className="m-0 rounded-xl border border-dashed border-[#d5dde8] px-4 py-5 text-center text-[12.5px] text-[#64748b] dark:border-[#3a4658]">Nothing here.</p>
+        : section.items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#d5dde8] px-4 py-10 text-center dark:border-[#3a4658]">
+            <CheckCircle2 size={22} className="text-[#16a34a]" aria-hidden="true" />
+            <p className="m-0 text-[13px] font-semibold text-[#0f1e36] dark:text-[#e4eaf3]">Nothing here</p>
+            <p className="m-0 text-[12px] text-[#64748b]">Nothing in this list needs you right now.</p>
+          </div>
+        )
           : <ul className="m-0 list-none divide-y divide-[#f1f5f9] p-0 dark:divide-[#263040]">{section.items.map((item) => <TaskRow key={item.key} item={item} />)}</ul>}
     </Panel>
   );

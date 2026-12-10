@@ -68,7 +68,7 @@ function AuditTrail() {
   return (
     <Panel>
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="min-w-[180px]"><FieldLabel>Action</FieldLabel><Select fullWidth size="small" value={filters.action ?? ""} displayEmpty onChange={(event) => set("action", String(event.target.value))}><MenuItem value="">All actions</MenuItem>{ACTIONS.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}</Select></div>
+        <div className="min-w-[180px]"><FieldLabel>Action</FieldLabel><Select fullWidth size="small" value={filters.action ?? ""} displayEmpty onChange={(event) => set("action", String(event.target.value))}><MenuItem value="">All actions</MenuItem>{ACTIONS.map((a) => <MenuItem key={a} value={a}>{a === "alias.move" ? "Live release changed (alias.move)" : a}</MenuItem>)}</Select></div>
         <div className="min-w-[140px]"><FieldLabel>Outcome</FieldLabel><Select fullWidth size="small" value={filters.outcome ?? ""} displayEmpty onChange={(event) => set("outcome", String(event.target.value))}><MenuItem value="">All</MenuItem><MenuItem value="success">success</MenuItem><MenuItem value="rejected">rejected</MenuItem></Select></div>
         <div className="min-w-[180px]"><FieldLabel>Actor</FieldLabel><Select fullWidth size="small" value={filters.actor ?? ""} displayEmpty onChange={(event) => set("actor", String(event.target.value))}><MenuItem value="">Anyone</MenuItem>{MOCK_USERS.map((u) => <MenuItem key={u.id} value={u.id}>{u.name}</MenuItem>)}</Select></div>
         <div className="min-w-[220px] flex-1"><FieldLabel>Resource</FieldLabel><TextField fullWidth size="small" placeholder="Agent/invoice-assistant" value={filters.resource ?? ""} onChange={(event) => set("resource", event.target.value)} /></div>

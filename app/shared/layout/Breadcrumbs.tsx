@@ -30,49 +30,23 @@ export default function Breadcrumbs({
       { label: "Home", href: "/" },
     ];
 
-    let bestMatch: {
-      section?: NavSection;
-      child?: NavItem;
-      subChild?: NavItem;
-      matchLength: number;
-    } = { matchLength: 0 };
-
+    // Deepest nav path (section > item > group > item) whose href matches the page.
+    type Crumb = { label: string; href?: string };
+    let best: { path: Crumb[]; length: number } = { path: [], length: 0 };
+    const matches = (href?: string) => !!href && (pathname === href || pathname.startsWith(href + "/"));
+    const visit = (items: NavItem[] | undefined, path: Crumb[]) => {
+      items?.forEach((item) => {
+        const here = [...path, { label: item.label, href: item.href }];
+        if (matches(item.href) && item.href!.length > best.length) best = { path: here, length: item.href!.length };
+        visit(item.children, here);
+      });
+    };
     for (const section of navSections) {
-      if (section.href && (pathname === section.href || pathname.startsWith(section.href + "/"))) {
-        if (section.href.length > bestMatch.matchLength) {
-          bestMatch = { section, matchLength: section.href.length };
-        }
-      }
-
-      if (section.children) {
-        for (const child of section.children) {
-          if (child.href && (pathname === child.href || pathname.startsWith(child.href + "/"))) {
-            if (child.href.length > bestMatch.matchLength) {
-              bestMatch = { section, child, matchLength: child.href.length };
-            }
-          }
-
-          if (child.children) {
-            for (const subChild of child.children) {
-              if (subChild.href && (pathname === subChild.href || pathname.startsWith(subChild.href + "/"))) {
-                if (subChild.href.length > bestMatch.matchLength) {
-                  bestMatch = { section, child, subChild, matchLength: subChild.href.length };
-                }
-              }
-            }
-          }
-        }
-      }
+      const root = [{ label: section.title, href: section.href }];
+      if (matches(section.href) && section.href!.length > best.length) best = { path: root, length: section.href!.length };
+      visit(section.children, root);
     }
-    if (bestMatch.section) {
-      crumbs.push({ label: bestMatch.section.title, href: bestMatch.section.href });
-    }
-    if (bestMatch.child) {
-      crumbs.push({ label: bestMatch.child.label, href: bestMatch.child.href });
-    }
-    if (bestMatch.subChild) {
-      crumbs.push({ label: bestMatch.subChild.label, href: bestMatch.subChild.href });
-    }
+    crumbs.push(...best.path);
 
     return crumbs;
   };

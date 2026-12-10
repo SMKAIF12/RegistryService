@@ -60,7 +60,7 @@ export default function AgentDetailPage() {
     { id: "releaseId", label: "Release", renderCell: (row) => <span className="font-mono text-[12px]">{shortId(row.releaseId)}</span> },
     { id: "environment", label: "Environment", disableTooltip: true, renderCell: (row) => <EnvBadge env={row.environment} size="sm" /> },
     { id: "version", label: "Agent version", renderCell: (row) => <span className="font-mono text-[12px]">{row.items.find((item) => item.entryId === entryId)?.version}</span> },
-    { id: "aliases", label: "Aliases", disableTooltip: true, renderCell: (row) => { const names = aliases.filter((item) => item.alias.releaseId === row.releaseId).map((item) => `${item.alias.environment}/${item.alias.alias}`); return names.length ? <span className="font-mono text-[12px]">{names.join(", ")}</span> : <span className="text-xs text-[#64748b]">-</span>; } },
+    { id: "aliases", label: "Live in", disableTooltip: true, renderCell: (row) => { const names = aliases.filter((item) => item.alias.releaseId === row.releaseId).map((item) => item.alias.environment.toUpperCase()); return names.length ? <span className="font-mono text-[12px] font-semibold">{names.join(", ")}</span> : <span className="text-xs text-[#64748b]">-</span>; } },
     { id: "status", label: "Status", disableTooltip: true, renderCell: (row) => (row.revokedAt ? <RevokedBadge /> : <ActiveBadge label="Sealed" />) },
     { id: "createdAt", label: "Created", renderCell: (row) => <Box component="span" sx={{ color: "text.secondary" }}>{formatDate(row.createdAt)}</Box> },
   ];
@@ -102,7 +102,7 @@ export default function AgentDetailPage() {
               <FieldRow label="Updated">{entry.updatedBy ? `${formatDate(entry.updatedAt)} · ${person(entry.updatedBy)}` : formatDate(entry.updatedAt)}</FieldRow>
             </DetailCard>
             <div className="flex min-w-0 flex-col gap-5">
-              <DetailCard title="Latest published" description="Display only: runtimes never pick “latest”. They resolve an alias.">
+              <DetailCard title="Latest published" description="Display only: runtimes never pick “latest”. They run whatever release is live in their environment.">
                 {published ? (
                   <>
                     <FieldRow label="Version"><Link href={`/registry/agents/${entryId}/versions/${published.version}`} className="font-mono font-semibold text-[#f4513b]">{published.version}</Link></FieldRow>
@@ -112,12 +112,12 @@ export default function AgentDetailPage() {
                   </>
                 ) : <p className="m-0 text-xs italic text-[#64748b]">Nothing published yet.</p>}
               </DetailCard>
-              <DetailCard title="Live in" description="Aliases that point at a release holding this agent.">
+              <DetailCard title="Live in" description="Environments whose live release holds this agent.">
                 {live.length ? live.map((item) => (
-                  <FieldRow key={item.environment + item.alias} label={`${item.environment}/${item.alias}`}>
+                  <FieldRow key={item.environment + item.alias} label={item.environment.toUpperCase()}>
                     <span className="inline-flex items-center gap-2"><span className="font-mono">{item.version}</span>{item.revoked && <RevokedBadge />}{SHOW_DELIVERY && <Link href={`/registry/releases/${item.releaseId}`} className="text-xs text-[#f4513b]">release {shortId(item.releaseId)}</Link>}</span>
                   </FieldRow>
-                )) : <p className="m-0 text-xs italic text-[#64748b]">Not released to any managed alias.</p>}
+                )) : <p className="m-0 text-xs italic text-[#64748b]">Not live anywhere.</p>}
               </DetailCard>
             </div>
           </DetailGrid>

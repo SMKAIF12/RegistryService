@@ -15,6 +15,8 @@ import type { ReleaseItem } from "@/lib/registry/types";
 import { ActionDialog, ActiveBadge, Digest, EnvBadge, JsonBlock, KindBadge, Notice, PageShell, RegistryErrorPanel, RevokedBadge, formatDate, person, shortId } from "@/components/registry/ui";
 import { loadAliases } from "@/components/registry/data";
 import { MoveAliasDialog } from "@/components/registry/MoveAliasDialog";
+import { SHOW_EMERGENCY_STOP, SHOW_ENVIRONMENTS_PAGE } from "@/lib/features";
+import { componentHref } from "@/components/registry/componentKinds";
 
 type Tab = "items" | "bindings" | "json";
 
@@ -52,7 +54,7 @@ function ReleaseDetail() {
         status={release.revokedAt ? <RevokedBadge /> : <ActiveBadge label="Sealed" />} badges={<EnvBadge env={release.environment} />}
         actions={!release.revokedAt && (
           <>
-            <AppButton variant="primary" icon={<ArrowRightLeft size={14} aria-hidden="true" />} disabled={!allows("publish")} tooltip={allows("publish") ? undefined : "Needs Registry.Publish"} onClick={() => setPromoteOpen(true)}>Promote to alias</AppButton>
+            <AppButton variant="primary" icon={<ArrowRightLeft size={14} aria-hidden="true" />} disabled={!allows("publish")} tooltip={allows("publish") ? undefined : "Needs Registry.Publish"} onClick={() => setPromoteOpen(true)}>Make live in {release.environment.toUpperCase()}</AppButton>
             <AppButton variant="danger" icon={<ShieldAlert size={14} aria-hidden="true" />} disabled={!allows("revokeRelease")} tooltip={allows("revokeRelease") ? undefined : "Needs Registry.Admin or Registry.SecurityOfficer"} onClick={() => setRevokeOpen(true)}>Revoke release</AppButton>
           </>
         )}
@@ -63,8 +65,8 @@ function ReleaseDetail() {
             {error && <RegistryErrorPanel error={error} onClose={() => setError(null)} />}
             {release.revokedAt && (
               <Notice tone="error" icon={<ShieldAlert />}>
-                <strong>Revoked {formatDate(release.revokedAt)}.</strong> “{release.revokedReason}”. It can no longer be resolved or aliased.
-                {aliases.length > 0 && <> Aliases still pointing here ({aliases.map((a) => `${a.environment}/${a.alias}`).join(", ")}) answer 409 RELEASE_REVOKED until moved: <Link className="font-semibold underline" href="/registry/environments">move them</Link>.</>}
+                <strong>Revoked {formatDate(release.revokedAt)}.</strong> “{release.revokedReason}”. It can no longer be resolved or made live.
+                {aliases.length > 0 && <> It is still live in {aliases.map((a) => a.environment.toUpperCase()).join(", ")}, which stays down (409 RELEASE_REVOKED) until another release is live: <Link className="font-semibold underline" href={SHOW_ENVIRONMENTS_PAGE ? "/registry/environments" : "/registry/releases"}>change the live release</Link>.</>}
               </Notice>
             )}
           </>
@@ -73,7 +75,7 @@ function ReleaseDetail() {
           <DetailGrid>
             <div className="lg:col-span-2">
               <DynamicTable<ReleaseItem & Record<string, unknown>> rows={release.items as (ReleaseItem & Record<string, unknown>)[]} columns={columns} idField="versionId" hidePagination
-                onRowClick={(row) => (row.kind === "Agent" ? router.push(`/registry/agents/${row.entryId}/versions/${row.version}`) : router.push(`/registry/components?entry=${row.entryId}`))} />
+                onRowClick={(row) => (row.kind === "Agent" ? router.push(`/registry/agents/${row.entryId}/versions/${row.version}`) : router.push(componentHref(row.kind, row.entryId)))} />
             </div>
             <DetailCard title="Release" description="Sealed: never edited, only revoked.">
               <FieldRow label="Release ID"><CodeValue>{release.releaseId}</CodeValue></FieldRow>
@@ -82,9 +84,9 @@ function ReleaseDetail() {
               <FieldRow label="Manifest digest"><Digest value={release.manifestDigest} /></FieldRow>
               <FieldRow label="Created">{`${formatDate(release.createdAt)} · ${person(release.createdBy)}`}</FieldRow>
             </DetailCard>
-            <DetailCard title="Aliases" description="Managed aliases that point at this release.">
-              {aliases.length ? aliases.map((item) => <FieldRow key={item.environment + item.alias} label={`${item.environment}/${item.alias}`}>{`revision ${item.revision} · ${formatDate(item.updatedAt)} · ${person(item.updatedBy)}`}</FieldRow>)
-                : <p className="m-0 text-xs italic text-[#64748b]">No alias points here. Promote it to make it live.</p>}
+            <DetailCard title="Live in" description="Environments where this release is live.">
+              {aliases.length ? aliases.map((item) => <FieldRow key={item.environment + item.alias} label={item.environment.toUpperCase()}>{`since ${formatDate(item.updatedAt)} · ${person(item.updatedBy)}`}</FieldRow>)
+                : <p className="m-0 text-xs italic text-[#64748b]">Not live anywhere. Make it live to run it.</p>}
             </DetailCard>
           </DetailGrid>
         )}
@@ -99,9 +101,11 @@ function ReleaseDetail() {
 
       <MoveAliasDialog open={promoteOpen} environment={release.environment} releases={releases} releaseId={release.releaseId} onClose={() => setPromoteOpen(false)} />
       <ActionDialog open={revokeOpen} title="Revoke this release?" icon={<ShieldAlert />} tone="danger" reasonLabel="Reason" reasonRequired busy={busy === "revoke"} confirmLabel="Revoke release"
-        description="A bad bundle: it can no longer be resolved or aliased, and the security epoch moves so runtimes re-check. Revoke the bad component version instead if one version is the problem. This cannot be undone."
+        description="A bad bundle: it can no longer be resolved or made live, and the security epoch moves so runtimes re-check. Revoke the bad component version instead if one version is the problem. This cannot be undone."
         onCancel={() => setRevokeOpen(false)}
-        onConfirm={async (reason) => { const result = await run("revoke", () => registry().revokeRelease(releaseId, { reason }), "Release revoked"); if (result) setRevokeOpen(false); }} />
+        onConfirm={async (reason) => { const result = await run("revoke", () => registry().revokeRelease(releaseId, { reason }), "Release revoked"); if (result) setRevokeOpen(false); }}>
+        {SHOW_EMERGENCY_STOP && <Link href={`/registry/emergency?release=${releaseId}`} className="mb-2 block text-[12px] font-semibold text-[#f4513b]">See where it is live and how to restore service</Link>}
+      </ActionDialog>
     </>
   );
 }

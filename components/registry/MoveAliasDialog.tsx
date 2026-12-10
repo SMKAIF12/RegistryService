@@ -14,11 +14,14 @@ import { ActionDialog, EnvBadge, RegistryErrorPanel, formatDate, shortId } from 
  * PUT /environments/{env}/aliases/{alias} with the revision that was read, so two promotions
  * cannot overwrite each other (409 ALIAS_REVISION_MISMATCH). Revision 0 means "create only".
  */
-export function MoveAliasDialog({ open, environment, alias: fixedAlias, releases, releaseId: fixedRelease, onClose, onMoved }: {
-  open: boolean; environment: Environment; alias?: string; releases: Release[]; releaseId?: string; onClose: () => void; onMoved?: (alias: Alias) => void;
+export function MoveAliasDialog({ open, environment, alias: fixedAlias, releases, releaseId: fixedRelease, defaultReleaseId, onClose, onMoved }: {
+  open: boolean; environment: Environment; alias?: string; releases: Release[]; releaseId?: string;
+  /** Preselected but still changeable, unlike releaseId. */
+  defaultReleaseId?: string;
+  onClose: () => void; onMoved?: (alias: Alias) => void;
 }) {
   const [alias, setAlias] = useState(fixedAlias ?? "live");
-  const [releaseId, setReleaseId] = useState(fixedRelease ?? "");
+  const [releaseId, setReleaseId] = useState(fixedRelease ?? defaultReleaseId ?? "");
   const [current, setCurrent] = useState<Alias | null | undefined>(undefined);
   const { busy, error, setError, run } = useAction();
 
@@ -33,17 +36,17 @@ export function MoveAliasDialog({ open, environment, alias: fixedAlias, releases
   const expectedRevision = current ? current.revision : 0;
 
   return (
-    <ActionDialog open={open} title={current ? `Move ${environment}/${alias}` : `Create ${environment}/${alias}`} icon={<ArrowRightLeft />}
-      description={current ? <>Currently at release <span className="font-mono">{shortId(current.releaseId)}</span>, revision {current.revision}, moved {formatDate(current.updatedAt)}. Runtimes pick up the new release on their next resolve.</> : current === null ? "This alias does not exist yet. It will be created at revision 1." : "Reading the alias…"}
-      confirmLabel={current ? "Move alias" : "Create alias"} busy={busy === "move"} onCancel={onClose}
+    <ActionDialog open={open} title={current ? `Change the live release in ${environment.toUpperCase()}` : `Make a release live in ${environment.toUpperCase()}`} icon={<ArrowRightLeft />}
+      description={current ? <>Live now: release <span className="font-mono">{shortId(current.releaseId)}</span>, since {formatDate(current.updatedAt)}. Runtimes pick up the new release on their next resolve.</> : current === null ? `Nothing is live in ${environment.toUpperCase()} yet.` : "Reading what is live…"}
+      confirmLabel="Make live" busy={busy === "move"} onCancel={onClose}
       onConfirm={async () => {
         if (!releaseId) return;
-        const result = await run("move", () => registry().moveAlias(environment, alias, { releaseId, expectedRevision }), (value) => `${value.environment}/${value.alias} now points at ${shortId(value.releaseId)} (revision ${value.revision})`);
+        const result = await run("move", () => registry().moveAlias(environment, alias, { releaseId, expectedRevision }), (value) => `Release ${shortId(value.releaseId)} is now live in ${value.environment.toUpperCase()}`);
         if (result) { onMoved?.(result); onClose(); }
       }}>
       {error && <RegistryErrorPanel error={error} onClose={() => setError(null)} />}
       <div className="grid gap-3">
-        <div className="grid grid-cols-[auto_1fr] items-end gap-3">
+        {MANAGED_ALIASES.length > 1 && <div className="grid grid-cols-[auto_1fr] items-end gap-3">
           <div><FieldLabel>Environment</FieldLabel><div className="pt-2"><EnvBadge env={environment} /></div></div>
           <div>
             <FieldLabel htmlFor="alias-name">Alias</FieldLabel>
@@ -53,7 +56,7 @@ export function MoveAliasDialog({ open, environment, alias: fixedAlias, releases
               </Select>
             )}
           </div>
-        </div>
+        </div>}
         <div>
           <FieldLabel htmlFor="alias-release">Release *</FieldLabel>
           <Select id="alias-release" fullWidth value={releaseId} displayEmpty disabled={Boolean(fixedRelease)} onChange={(event) => setReleaseId(String(event.target.value))}

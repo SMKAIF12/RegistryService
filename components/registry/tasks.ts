@@ -6,6 +6,7 @@ import type { Entry, Kind, Release, VersionState, VersionSummary } from "@/lib/r
 import type { MockUser, RegistryAction } from "@/lib/mockUsers";
 import { loadAliases, type AliasWithRelease } from "./data";
 import { SHOW_DELIVERY } from "@/lib/features";
+import { componentHref } from "./componentKinds";
 
 const KINDS: Kind[] = ["Agent", "ModelProfile", "Tool", "Policy", "Connector", "PoolPolicy"];
 
@@ -46,7 +47,7 @@ interface TaskData {
 }
 
 /** Entries and versions of every kind, releases and the managed aliases. Only documented GET routes. */
-async function loadTaskData(): Promise<TaskData> {
+export async function loadTaskData(): Promise<TaskData> {
   const api = registry();
   const entries = (await Promise.all(KINDS.map((kind) => api.listEntries({ kind, limit: 100 })))).flatMap((page) => page.items);
   const [versionPages, releases, aliases] = await Promise.all([
@@ -58,7 +59,7 @@ async function loadTaskData(): Promise<TaskData> {
 }
 
 export function versionHref(version: { kind: Kind; entryId: string; version: string }) {
-  return version.kind === "Agent" ? `/registry/agents/${version.entryId}/versions/${version.version}` : `/registry/components?entry=${version.entryId}`;
+  return version.kind === "Agent" ? `/registry/agents/${version.entryId}/versions/${version.version}` : componentHref(version.kind, version.entryId);
 }
 
 /** Builds the role-based work list for one user. Sections the user's roles do not allow are left out. */
@@ -115,14 +116,14 @@ export function buildSections(data: TaskData, user: MockUser, allows: (action: R
     const released = new Set(data.releases.filter((r) => !r.revokedAt).flatMap((r) => r.items.map((i) => i.versionId)));
     sections.push({
       id: "release", role: "Release manager", actionable: true,
-      title: "Published, not in any release", description: "Agent versions that cannot run until they are sealed into a release and an alias points at it.",
+      title: "Not in a release yet", description: "Published agent versions that cannot run until they are sealed into a release and that release is made live.",
       items: data.versions.filter((v) => v.kind === "Agent" && v.state === "PUBLISHED" && !released.has(v.versionId))
         .map((v) => item(v, { since: v.publishedAt ?? v.updatedAt, link: { label: "Add to release", href: `/registry/releases/new?agent=${v.name}&version=${v.version}` } })).sort(byWait),
     });
     const aliased = new Set(data.aliases.map((a) => a.alias.releaseId));
     sections.push({
       id: "promote", role: "Release manager", actionable: true,
-      title: "Releases waiting for promotion", description: "Sealed releases that no alias points at yet, newer than what their environment serves.",
+      title: "Releases to make live", description: "Sealed releases that are not live yet and are newer than what their environment runs.",
       items: data.releases.filter((r) => {
         if (r.revokedAt || aliased.has(r.releaseId)) return false;
         const current = data.aliases.find((a) => a.alias.environment === r.environment)?.release;
@@ -140,7 +141,7 @@ export function buildSections(data: TaskData, user: MockUser, allows: (action: R
   if (allows("author")) {
     sections.push({
       id: "waiting", role: "Author", actionable: false,
-      title: "Your work waiting on others", description: "Nothing to do: these need a reviewer or a release manager.",
+      title: "Waiting on others", description: "Nothing to do: these need a reviewer or a release manager.",
       items: data.versions.filter((v) => (v.state === "VALIDATED" || v.state === "APPROVED") && mine(v))
         .map((v) => item(v, { note: v.state === "VALIDATED" ? "Needs a reviewer (not you)" : "Needs a release manager to publish" })).sort(byWait),
     });

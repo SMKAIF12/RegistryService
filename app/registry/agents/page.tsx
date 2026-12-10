@@ -12,10 +12,12 @@ import LoadErrorState from "@/app/shared/common/LoadErrorState";
 import { AppButton, IconAction } from "@/app/shared/common/ActionButton";
 import { compareValues, nextSort, type SortHandler, type SortState } from "@/app/shared/common/sorting";
 import { useMockUser } from "@/context/MockUserContext";
-import type { VersionState } from "@/lib/registry/types";
+import type { VersionState, VersionSummary } from "@/lib/registry/types";
 import { EnvBadge, Labels, PageShell, StateBadge, formatDate } from "@/components/registry/ui";
 import { deploymentsByEntry, ENV_ORDER, useAliases, useEntriesWithVersions, type Deployment } from "@/components/registry/data";
 import { Rocket } from "lucide-react";
+import { VersionMenu } from "@/components/registry/VersionMenu";
+import { SHOW_ROW_ACTIONS_MENU } from "@/lib/features";
 
 interface Row extends Record<string, unknown> {
   id: string;
@@ -24,6 +26,7 @@ interface Row extends Record<string, unknown> {
   description: string;
   owner: string;
   labels: string[];
+  versions: VersionSummary[];
   latestVersion: string;
   latestState?: VersionState;
   published: string;
@@ -54,6 +57,7 @@ export default function AgentsPage() {
     description: entry.description ?? "",
     owner: entry.owner ?? "",
     labels: entry.labels ?? [],
+    versions,
     latestVersion: versions[0]?.version ?? "",
     latestState: versions[0]?.state,
     published: entry.lastPublishedVersion ?? "",
@@ -138,6 +142,10 @@ export default function AgentsPage() {
             <IconAction label={`Open ${row.name}`} tooltip="Open" icon={<Eye aria-hidden="true" />} onClick={() => router.push(`/registry/agents/${row.id}`)} />
             <IconAction label={`New version of ${row.name}`} tooltip={allows("author") ? "New version" : "Needs Registry.Author"} icon={<CopyPlus aria-hidden="true" />} disabled={!allows("author")}
               onClick={() => router.push(`/registry/agents/${row.id}/versions/new`)} />
+            {SHOW_ROW_ACTIONS_MENU && (
+              <VersionMenu name={row.name} versions={row.versions} deployments={row.live}
+                onReview={(version) => router.push(`/registry/agents/${row.id}/versions/${version.version}`)} />
+            )}
           </>
         )}
         sortField={sort.field} sortDirection={sort.direction} onSort={onSort}

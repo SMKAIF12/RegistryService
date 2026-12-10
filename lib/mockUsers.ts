@@ -11,11 +11,11 @@ const base: RegistryRole[] = ["Registry.TenantContext", "Registry.Read"];
 
 /** One person per role, so separation of duties can be tried: the author cannot approve their own version. */
 export const MOCK_USERS: MockUser[] = [
-  { id: "priya@acme.example", name: "Priya", title: "Agent author", roles: [...base, "Registry.Author"] },
-  { id: "arjun@acme.example", name: "Arjun", title: "Reviewer", roles: [...base, "Registry.Approve"] },
-  { id: "karthik@acme.example", name: "Karthik", title: "Release manager", roles: [...base, "Registry.Publish"] },
-  { id: "kavya@acme.example", name: "Kavya", title: "Registry admin", roles: [...base, "Registry.Author", "Registry.Approve", "Registry.Publish", "Registry.Admin", "Registry.Audit"] },
-  { id: "ravi@acme.example", name: "Ravi", title: "Security officer", roles: [...base, "Registry.SecurityOfficer", "Registry.Audit"] },
+  { id: "priya", name: "Priya", title: "Agent author", roles: [...base, "Registry.Author"] },
+  { id: "arjun", name: "Arjun", title: "Reviewer", roles: [...base, "Registry.Approve"] },
+  { id: "karthik", name: "Karthik", title: "Release manager", roles: [...base, "Registry.Publish"] },
+  { id: "kavya", name: "Kavya", title: "Registry admin", roles: [...base, "Registry.Author", "Registry.Approve", "Registry.Publish", "Registry.Admin", "Registry.Audit"] },
+  { id: "ravi", name: "Ravi", title: "Security officer", roles: [...base, "Registry.SecurityOfficer", "Registry.Audit"] },
 ];
 
 export const userName = (id?: string) => MOCK_USERS.find((user) => user.id === id)?.name ?? id ?? "";

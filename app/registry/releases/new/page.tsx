@@ -3,18 +3,20 @@
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MenuItem, Select, TextField } from "@mui/material";
-import { Bot, ClipboardCheck, Layers, Link2, Package, Plus, Trash2 } from "lucide-react";
+import { Bot, Check, ClipboardCheck, Layers, Link2, Package, Plus, Trash2 } from "lucide-react";
 import PortalLayout from "@/app/shared/layout/PortalLayout";
 import WizardLayout, { ReviewCard, ReviewGrid, WizardSection, type WizardStep } from "@/app/shared/wizard/WizardLayout";
 import FieldLabel from "@/app/shared/common/FieldLabel";
 import { AppButton, IconAction } from "@/app/shared/common/ActionButton";
 import { SharedBadge } from "@/app/shared/common/UIComponents";
 import { useMockUser } from "@/context/MockUserContext";
-import { ENVIRONMENTS, newIdempotencyKey, registry } from "@/lib/registry/api";
-import { useAction } from "@/lib/registry/hooks";
+import { ENVIRONMENTS, MANAGED_ALIASES, newIdempotencyKey, registry } from "@/lib/registry/api";
+import { SHOW_POOL_POLICIES } from "@/lib/features";
+import { useAction, useRegistryQuery } from "@/lib/registry/hooks";
 import type { Environment, Kind, Ref, Version } from "@/lib/registry/types";
-import { Digest, Endpoint, EnvBadge, JsonBlock, KindBadge, Notice, RegistryErrorPanel, StateBadge } from "@/components/registry/ui";
+import { Digest, Endpoint, EnvBadge, JsonBlock, KindBadge, Notice, RegistryErrorPanel, StateBadge, shortId } from "@/components/registry/ui";
 import { useCatalog, type Catalog } from "@/components/registry/useCatalog";
+import { loadAliases } from "@/components/registry/data";
 
 const ALL_KINDS: Kind[] = ["Agent", "PoolPolicy", "ModelProfile", "Tool", "Policy", "Connector"];
 const RUNTIME_PROFILES = ["python-agent-runtime-v1"];
@@ -42,6 +44,11 @@ function NewRelease() {
   const params = useSearchParams();
   const { allows } = useMockUser();
   const catalog = useCatalog(ALL_KINDS);
+  // What is live in each environment now, so the environment cards say more than a name.
+  const envQuery = useRegistryQuery(async () => {
+    const [aliases, releases] = await Promise.all([loadAliases(), registry().listReleases({ limit: 100 })]);
+    return { aliases, releases: releases.items };
+  }, []);
   const [environment, setEnvironment] = useState<Environment>("dev");
   const [roots, setRoots] = useState<Ref[]>(() => {
     const agent = params.get("agent");
@@ -91,6 +98,7 @@ function NewRelease() {
   }
 
   const agents = catalog.data?.Agent ?? [];
+  const envState = envQuery.data;
   const pools = catalog.data?.PoolPolicy ?? [];
 
   return (
@@ -101,20 +109,41 @@ function NewRelease() {
       errors={shown.has(step) ? errors[step] ?? [] : []} headerAside={<EnvBadge env={environment} />}
       notice={error ? <RegistryErrorPanel error={error} onClose={() => setError(null)} /> : undefined}>
       {step === "environment" && (
-        <WizardSection title="Environment" description="A release and its alias belong to one environment." id="env">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {ENVIRONMENTS.map((env) => (
-              <button key={env} type="button" onClick={() => setEnvironment(env)}
-                className={`cursor-pointer rounded-xl border p-4 text-left transition ${environment === env ? "border-[#f4513b] bg-[#fff8f6] shadow-[0_0_0_3px_rgba(244,81,59,0.12)] dark:bg-[#2e1a16]" : "border-[#e2e8f0] hover:border-[#f4b4aa] dark:border-[#303b4c]"}`}>
-                <EnvBadge env={env} />
-              </button>
-            ))}
+        <WizardSection title="Environment" description="A release is built for one environment and can only go live there." id="env">
+          <div role="radiogroup" aria-label="Environment" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {ENVIRONMENTS.map((env) => {
+              const active = environment === env;
+              const live = envState?.aliases.find((item) => item.alias.environment === env && item.alias.alias === MANAGED_ALIASES[0]);
+              const liveAgents = live?.release?.items.filter((item) => item.kind === "Agent").map((item) => `${item.name} ${item.version}`) ?? [];
+              const releaseCount = envState?.releases.filter((item) => item.environment === env).length;
+              return (
+                <button key={env} type="button" role="radio" aria-checked={active} onClick={() => setEnvironment(env)}
+                  className={`flex min-h-[150px] cursor-pointer flex-col rounded-2xl border p-4 text-left transition ${active
+                    ? "border-[#f4513b] bg-[#fff8f6] shadow-[0_0_0_3px_rgba(244,81,59,0.12)] dark:bg-[#2e1a16]"
+                    : "border-[#e2e8f0] bg-white hover:border-[#f4b4aa] dark:border-[#303b4c] dark:bg-[#121517]"}`}>
+                  <span className="flex w-full items-center justify-between">
+                    <EnvBadge env={env} />
+                    <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full border-2 ${active ? "border-[#f4513b] bg-[#f4513b] text-white" : "border-[#cbd5e1] dark:border-[#475569]"}`}>{active && <Check size={12} strokeWidth={3} />}</span>
+                  </span>
+                  <span className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-[#94a3b8]">Live now</span>
+                  {!envState ? <span className="mt-1 text-[12.5px] text-[#64748b]">Loading…</span>
+                    : live ? (
+                      <>
+                        <span className="mt-1 font-mono text-[13px] font-bold text-[#0f1e36] dark:text-[#e4eaf3]">{shortId(live.alias.releaseId)}</span>
+                        <span className="mt-0.5 line-clamp-2 text-[12px] text-[#556274] dark:text-[#a3b1c7]">{liveAgents.join(" · ") || "No agents"}</span>
+                      </>
+                    ) : <span className="mt-1 text-[12.5px] text-[#64748b]">Nothing live yet</span>}
+                  <span className="mt-auto pt-3 text-[11px] text-[#94a3b8]">{releaseCount === undefined ? "" : `${releaseCount} release${releaseCount === 1 ? "" : "s"} so far`}</span>
+                </button>
+              );
+            })}
           </div>
+          <p className="m-0 mt-4 text-[12.5px] text-[#556274] dark:text-[#a3b1c7]">After you seal it, you can make this release live in <strong>{environment.toUpperCase()}</strong>. It can never run in another environment.</p>
         </WizardSection>
       )}
 
       {step === "items" && (
-        <WizardSection title="Agents and pool policies" description="Pick the root items. Only PUBLISHED versions are offered; the server adds model profiles, tools, policies and connectors." id="items"
+        <WizardSection title={SHOW_POOL_POLICIES ? "Agents and pool policies" : "Agents"} description="Pick the root items. Only PUBLISHED versions are offered; the server adds model profiles, tools, policies and connectors." id="items"
           aside={<AppButton size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setRoots([...roots, { kind: "Agent", name: "", version: "" }])}>Add item</AppButton>}>
           <div className="flex flex-col gap-3">
             {roots.map((root, i) => {
@@ -122,11 +151,11 @@ function NewRelease() {
               const entry = pool.find((item) => item.entry.name === root.name);
               const update = (next: Ref) => setRoots(roots.map((item, j) => (j === i ? next : item)));
               return (
-                <div key={i} className="grid grid-cols-1 items-center gap-3 md:grid-cols-[150px_minmax(0,1fr)_200px_auto]">
-                  <Select value={root.kind} onChange={(event) => update({ kind: event.target.value as Kind, name: "", version: "" })}>
+                <div key={i} className={`grid grid-cols-1 items-center gap-3 ${SHOW_POOL_POLICIES ? "md:grid-cols-[150px_minmax(0,1fr)_200px_auto]" : "md:grid-cols-[minmax(0,1fr)_200px_auto]"}`}>
+                  {SHOW_POOL_POLICIES && <Select value={root.kind} onChange={(event) => update({ kind: event.target.value as Kind, name: "", version: "" })}>
                     <MenuItem value="Agent">Agent</MenuItem>
                     <MenuItem value="PoolPolicy">Pool policy</MenuItem>
-                  </Select>
+                  </Select>}
                   <Select value={root.name} displayEmpty onChange={(event) => {
                     const item = pool.find((p) => p.entry.name === event.target.value);
                     update({ kind: root.kind, name: String(event.target.value), version: item?.versions.find((v) => v.state === "PUBLISHED")?.version ?? "" });
@@ -178,7 +207,7 @@ function NewRelease() {
 
       {step === "review" && (
         <>
-          <Notice tone="info">After sealing, promote it by moving an alias (for example <span className="font-mono">{environment}/live</span>) to this release. The release itself can never be edited.</Notice>
+          <Notice tone="info">After sealing, make it live in {environment.toUpperCase()} to run it. The release itself can never be edited.</Notice>
           <ReviewGrid>
             <ReviewCard title="Release" onEdit={() => goTo("environment")} rows={[["Environment", <EnvBadge key="e" env={environment} />], ["Runtime profile", runtimeProfile], ["Notes", notes]]} />
             <ReviewCard title="Root items" onEdit={() => goTo("items")} hasError={Boolean(errors.items)} rows={chosenRoots.map((item) => [item.kind, `${item.name}@${item.version}`])} />

@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Archive, Ban, BadgeCheck, Check, CircleCheck, Pencil, Rocket, ShieldAlert, XCircle } from "lucide-react";
 import { AppButton } from "@/app/shared/common/ActionButton";
 import { useMockUser } from "@/context/MockUserContext";
+import type { RegistryAction } from "@/lib/mockUsers";
 import { registry } from "@/lib/registry/api";
 import { useAction } from "@/lib/registry/hooks";
-import { SHOW_DELIVERY } from "@/lib/features";
+import { SHOW_DELIVERY, SHOW_EMERGENCY_STOP } from "@/lib/features";
 import type { Version, VersionState, VersionSummary } from "@/lib/registry/types";
 import { ActionDialog, formatDate, person, refText, RegistryErrorPanel, StateBadge } from "./ui";
 
@@ -77,7 +78,7 @@ export function NextStepNotice({ version, releaseHref }: { version: Version | Ve
       case "APPROVED":
         return { text: "publish this version", mine: allows("publish"), who: "a release manager" };
       case "PUBLISHED":
-        return SHOW_DELIVERY && version.kind === "Agent" ? { text: "add it to a release, then promote the alias", mine: allows("publish"), who: "a release manager" } : null;
+        return SHOW_DELIVERY && version.kind === "Agent" ? { text: "add it to a release, then make the release live", mine: allows("publish"), who: "a release manager" } : null;
       default:
         return null;
     }
@@ -91,99 +92,130 @@ export function NextStepNotice({ version, releaseHref }: { version: Version | Ve
   );
 }
 
-const ACTIONS: Record<ActionId, { label: string; from: VersionState[]; title: string; description: string; confirm: string; icon: React.ReactNode; tone?: "danger" }> = {
+export const ACTIONS: Record<ActionId, { label: string; from: VersionState[]; title: string; description: string; confirm: string; icon: React.ReactNode; tone?: "danger" }> = {
   validate: { label: "Validate", from: ["DRAFT", "VALIDATED"], title: "Validate this version?", description: "Checks the body against the kind schema and checks every dependency exists and is PUBLISHED. On failure it stays DRAFT and the issues are listed.", confirm: "Validate", icon: <CircleCheck /> },
   approve: { label: "Approve", from: ["VALIDATED"], title: "Approve this version?", description: "Approval must come from someone other than the author or last editor. Any later edit clears it.", confirm: "Approve", icon: <BadgeCheck /> },
   publish: { label: "Publish", from: ["APPROVED"], title: "Publish this version?", description: "The body is frozen and sealed with a digest. It can never change again. Dependencies are re-checked first.", confirm: "Publish", icon: <Rocket /> },
   deprecate: { label: "Deprecate", from: ["PUBLISHED"], title: "Deprecate this version?", description: "It keeps running where it is released, but it can no longer go into a new release.", confirm: "Deprecate", icon: <Archive /> },
-  retire: { label: "Retire", from: ["DEPRECATED"], title: "Retire this version?", description: "End of life. Refused while a live alias still points at a release that holds it (409 VERSION_ON_HOLD).", confirm: "Retire", icon: <XCircle /> },
-  revoke: { label: "Revoke", from: ["PUBLISHED", "DEPRECATED"], title: "Revoke this version?", description: "Emergency stop. The digest is banned from the next resolve or admission, together with every version built on it. This cannot be undone.", confirm: "Revoke version", icon: <ShieldAlert />, tone: "danger" },
+  retire: { label: "Retire", from: ["DEPRECATED"], title: "Retire this version?", description: "End of life. Refused while it is still live in an environment (409 VERSION_ON_HOLD).", confirm: "Retire", icon: <XCircle /> },
+  revoke: { label: "Revoke", from: ["PUBLISHED", "DEPRECATED"], title: "Revoke this version?", description: "Emergency stop. The digest is banned from the next resolve or admission. Everything built on it is blocked too, though its state does not change. This cannot be undone.", confirm: "Revoke version", icon: <ShieldAlert />, tone: "danger" },
 };
 
-/** The lifecycle buttons for one version, following the guide's "which button is enabled when" table. */
-export function VersionActions({ version, editHref, onChanged, compact = false, only }: { version: Version | VersionSummary; editHref?: string; onChanged?: (version: Version) => void; compact?: boolean; only?: ActionId[] }) {
-  const { user, allows } = useMockUser();
-  const { busy, error, setError, run } = useAction();
-  const [open, setOpen] = useState<ActionId | null>(null);
-  const [dependents, setDependents] = useState<VersionSummary[] | null>(null);
-  const api = registry();
-  const v = version.version;
-  const id = version.entryId;
-  const ownWork = version.authoredBy === user.id || version.lastEditedBy === user.id;
+export const ACTION_ORDER: ActionId[] = ["validate", "approve", "publish", "deprecate", "retire", "revoke"];
 
-  const can: Record<ActionId, { show: boolean; disabledReason?: string }> = {
-    validate: { show: ACTIONS.validate.from.includes(version.state), disabledReason: allows("author") ? undefined : "Needs Registry.Author" },
-    approve: { show: version.state === "VALIDATED", disabledReason: !allows("approve") ? "Needs Registry.Approve" : ownWork ? "You authored or last edited this version. Someone else must approve it." : undefined },
-    publish: { show: version.state === "APPROVED", disabledReason: allows("publish") ? undefined : "Needs Registry.Publish" },
-    deprecate: { show: version.state === "PUBLISHED", disabledReason: allows("publish") ? undefined : "Needs Registry.Publish" },
-    retire: { show: version.state === "DEPRECATED", disabledReason: allows("publish") ? undefined : "Needs Registry.Publish" },
-    revoke: { show: ACTIONS.revoke.from.includes(version.state), disabledReason: allows("revokeVersion") ? undefined : "Needs Registry.Admin" },
+/**
+ * Whether one action applies to a version for this user.
+ * show: the version's state allows it. blocked: "role" when the user's roles do not allow it,
+ * "own" when they authored or last edited the version and so may not approve it.
+ */
+export interface ActionRule { show: boolean; blocked?: "role" | "own"; reason?: string }
+
+/** The guide's "which button is enabled when" table, in one place for every screen. */
+export function actionRules(version: Version | VersionSummary, userId: string, allows: (action: RegistryAction) => boolean): Record<ActionId, ActionRule> {
+  const own = version.authoredBy === userId || version.lastEditedBy === userId;
+  const needs = (ok: boolean, role: string): Omit<ActionRule, "show"> => (ok ? {} : { blocked: "role", reason: `Needs ${role}` });
+  return {
+    validate: { show: ACTIONS.validate.from.includes(version.state), ...needs(allows("author"), "Registry.Author") },
+    approve: {
+      show: version.state === "VALIDATED",
+      ...(!allows("approve") ? needs(false, "Registry.Approve") : own ? { blocked: "own", reason: "You authored or last edited this version. Someone else must approve it." } : {}),
+    },
+    publish: { show: version.state === "APPROVED", ...needs(allows("publish"), "Registry.Publish") },
+    deprecate: { show: version.state === "PUBLISHED", ...needs(allows("publish"), "Registry.Publish") },
+    retire: { show: version.state === "DEPRECATED", ...needs(allows("publish"), "Registry.Publish") },
+    revoke: { show: ACTIONS.revoke.from.includes(version.state), ...needs(allows("revokeVersion"), "Registry.Admin") },
   };
-  const editable = ["DRAFT", "VALIDATED", "APPROVED"].includes(version.state);
+}
 
-  async function confirm(action: ActionId, text: string) {
+/**
+ * Confirms and runs one lifecycle action. Retire and revoke show the impact first: the versions built
+ * on this one and, when given, the live aliases that serve it. On failure the dialog stays open with the error.
+ */
+export function VersionActionDialog({ version, action, liveIn, onClose, onDone }: {
+  version: Version | VersionSummary; action: ActionId; liveIn?: string[]; onClose: () => void; onDone?: (version: Version) => void;
+}) {
+  const { busy, error, setError, run } = useAction();
+  const [dependents, setDependents] = useState<VersionSummary[] | null>(null);
+  const showImpact = action === "revoke" || action === "retire";
+  const { entryId, version: v } = version;
+
+  useEffect(() => {
+    if (!showImpact) return;
+    registry().listDependents(entryId, v).then((page) => setDependents(page.items)).catch(() => setDependents([]));
+  }, [showImpact, entryId, v]);
+
+  async function confirm(text: string) {
+    const api = registry();
     const body = { expectedRevision: version.revision, ...(text ? { comment: text } : {}) };
     const call = {
-      validate: () => api.validateVersion(id, v, body),
-      approve: () => api.approveVersion(id, v, body),
-      publish: () => api.publishVersion(id, v, body),
-      deprecate: () => api.deprecateVersion(id, v, body),
-      retire: () => api.retireVersion(id, v, body),
-      revoke: () => api.revokeVersion(id, v, { reason: text, expectedRevision: version.revision }),
+      validate: () => api.validateVersion(entryId, v, body),
+      approve: () => api.approveVersion(entryId, v, body),
+      publish: () => api.publishVersion(entryId, v, body),
+      deprecate: () => api.deprecateVersion(entryId, v, body),
+      retire: () => api.retireVersion(entryId, v, body),
+      revoke: () => api.revokeVersion(entryId, v, { reason: text, expectedRevision: version.revision }),
     }[action];
     const result = await run(action, call, (value) => `${refText(value)} is now ${value.state}`);
-    setOpen(null);
-    if (result) onChanged?.(result);
+    if (result) { onDone?.(result); onClose(); }
   }
 
-  function start(action: ActionId) {
-    setError(null);
-    setOpen(action);
-    if (action === "revoke" || action === "retire") {
-      setDependents(null);
-      api.listDependents(id, v).then((page) => setDependents(page.items)).catch(() => setDependents([]));
-    }
-  }
+  return (
+    <ActionDialog open title={ACTIONS[action].title} icon={ACTIONS[action].icon} tone={ACTIONS[action].tone}
+      description={<><StateBadge state={version.state} size="sm" /> <strong className="font-mono text-[12px]">{refText(version)}</strong><br />{ACTIONS[action].description}</>}
+      confirmLabel={ACTIONS[action].confirm} reasonLabel={action === "revoke" ? "Reason" : "Comment"} reasonRequired={action === "revoke"}
+      busy={busy === action} onCancel={onClose} onConfirm={confirm}>
+      {error && <RegistryErrorPanel error={error} onClose={() => setError(null)} />}
+      {showImpact && (
+        <div className="mb-3 rounded-xl border border-[#e8edf3] bg-[#f8fafc] p-3 text-[12px] dark:border-[#303b4c] dark:bg-white/5">
+          {SHOW_DELIVERY && liveIn && (
+            <p className="m-0 mb-2">
+              <strong className="text-[#0f1e36] dark:text-[#e4eaf3]">Live in: </strong>
+              {liveIn.length ? <span className="font-mono font-semibold text-[#c01048] dark:text-[#fda4af]">{liveIn.join(", ")}</span> : <span className="text-[#64748b]">not live anywhere</span>}
+              {action === "revoke" && liveIn.length > 0 && <span className="text-[#64748b]"> (stops at the next resolve or tool call, until another release is live there)</span>}
+            </p>
+          )}
+          <strong className="block text-[#0f1e36] dark:text-[#e4eaf3]">Impact: versions that depend on this one</strong>
+          {dependents === null ? <span className="text-[#64748b]">Loading dependents…</span>
+            : dependents.length === 0 ? <span className="text-[#64748b]">Nothing depends on this version.</span>
+              : <ul className="m-0 mt-1 list-disc pl-5">{dependents.map((item) => <li key={item.versionId}><span className="font-mono">{refText(item)}</span> <StateBadge state={item.state} size="sm" /></li>)}</ul>}
+          {action === "revoke" && SHOW_DELIVERY && SHOW_EMERGENCY_STOP && <Link href={`/registry/emergency?version=${version.versionId}`} className="mt-2 block font-semibold text-[#f4513b]">See where it is live and how to restore service</Link>}
+        </div>
+      )}
+    </ActionDialog>
+  );
+}
 
-  const order: ActionId[] = ["validate", "approve", "publish", "deprecate", "retire", "revoke"];
+/** The lifecycle buttons for one version, following the guide's "which button is enabled when" table. */
+export function VersionActions({ version, editHref, onChanged, only, liveIn }: {
+  version: Version | VersionSummary; editHref?: string; onChanged?: (version: Version) => void;
+  /** Kept for callers; errors now show inside the dialog. */
+  compact?: boolean;
+  only?: ActionId[]; liveIn?: string[];
+}) {
+  const { user, allows } = useMockUser();
+  const [open, setOpen] = useState<ActionId | null>(null);
+  const can = actionRules(version, user.id, allows);
+  const editable = ["DRAFT", "VALIDATED", "APPROVED"].includes(version.state);
   // The highlighted button is the next forward step for the current state.
   const primary = ({ DRAFT: "validate", VALIDATED: "approve", APPROVED: "publish" } as Partial<Record<VersionState, ActionId>>)[version.state];
 
   return (
     <>
-      {error && !compact && <div className="w-full"><RegistryErrorPanel error={error} onClose={() => setError(null)} /></div>}
       <div className="flex flex-wrap items-center gap-2">
         {editHref && editable && (
           allows("author")
             ? <Link href={editHref}><AppButton variant="secondary" icon={<Pencil size={14} aria-hidden="true" />}>Edit</AppButton></Link>
             : <AppButton variant="secondary" disabled tooltip="Needs Registry.Author" icon={<Pencil size={14} aria-hidden="true" />}>Edit</AppButton>
         )}
-        {order.filter((action) => can[action].show && (!only || only.includes(action))).map((action) => (
+        {ACTION_ORDER.filter((action) => can[action].show && (!only || only.includes(action))).map((action) => (
           <AppButton key={action} variant={action === "revoke" ? "danger" : action === primary ? "primary" : "secondary"}
             icon={<span className="[&_svg]:h-3.5 [&_svg]:w-3.5">{ACTIONS[action].icon}</span>}
-            disabled={Boolean(can[action].disabledReason) || Boolean(busy)} tooltip={can[action].disabledReason}
-            loading={busy === action} onClick={() => start(action)}>
+            disabled={Boolean(can[action].blocked)} tooltip={can[action].reason} onClick={() => setOpen(action)}>
             {ACTIONS[action].label}
           </AppButton>
         ))}
       </div>
-      {compact && error && <div className="mt-3 w-full"><RegistryErrorPanel error={error} onClose={() => setError(null)} /></div>}
-
-      {open && (
-        <ActionDialog open title={ACTIONS[open].title} icon={ACTIONS[open].icon} tone={ACTIONS[open].tone}
-          description={<><StateBadge state={version.state} size="sm" /> <strong className="font-mono text-[12px]">{refText(version)}</strong><br />{ACTIONS[open].description}</>}
-          confirmLabel={ACTIONS[open].confirm} reasonLabel={open === "revoke" ? "Reason" : "Comment"} reasonRequired={open === "revoke"}
-          busy={busy === open} onCancel={() => setOpen(null)} onConfirm={(text) => confirm(open, text)}>
-          {(open === "revoke" || open === "retire") && (
-            <div className="mb-3 rounded-xl border border-[#e8edf3] bg-[#f8fafc] p-3 text-[12px] dark:border-[#303b4c] dark:bg-white/5">
-              <strong className="block text-[#0f1e36] dark:text-[#e4eaf3]">Impact: versions that depend on this one</strong>
-              {dependents === null ? <span className="text-[#64748b]">Loading dependents…</span>
-                : dependents.length === 0 ? <span className="text-[#64748b]">Nothing depends on this version.</span>
-                  : <ul className="m-0 mt-1 list-disc pl-5">{dependents.map((item) => <li key={item.versionId}><span className="font-mono">{refText(item)}</span> <StateBadge state={item.state} size="sm" /></li>)}</ul>}
-            </div>
-          )}
-        </ActionDialog>
-      )}
+      {open && <VersionActionDialog version={version} action={open} liveIn={liveIn} onClose={() => setOpen(null)} onDone={onChanged} />}
     </>
   );
 }

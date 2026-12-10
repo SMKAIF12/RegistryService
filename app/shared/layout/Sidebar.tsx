@@ -12,12 +12,16 @@ import {
   MenuItem,
   Typography,
 } from "@mui/material";
-import { Bot, Boxes, BrainCircuit, Rocket, Package, Layers, Activity, ListTodo } from "lucide-react";
+import {
+  Activity, BarChart3, Bell, BookOpen, Bot, Boxes, BrainCircuit, Cpu, Database, Eraser, Handshake, HeartPulse, KeyRound,
+  Layers, LayoutDashboard, ListTodo, Network, Package, ShieldAlert, ShieldCheck, UserCheck, Users,
+} from "lucide-react";
+import { VISIBLE_COMPONENT_KINDS, KIND_ICON, KIND_PLURAL, componentHref } from "@/components/registry/componentKinds";
 import { useMockUser } from "@/context/MockUserContext";
 import { useMyTasks } from "@/components/registry/tasks";
-import { SHOW_DELIVERY } from "@/lib/features";
+import { SHOW_DELIVERY, SHOW_EMERGENCY_STOP, SHOW_ENVIRONMENTS_PAGE } from "@/lib/features";
 type Permission = string;
-import { AppIcon } from "@/app/shared/icons";
+import { AppIcon, NamedIcon } from "@/app/shared/icons";
 import { ICON_STROKE, iconSize, layout, motion } from "@/app/theme";
 
 const DESKTOP = "@media (min-width:768px)";
@@ -46,29 +50,86 @@ interface NavSection {
   requiredPermission?: Permission | Permission[];
 }
 
+/**
+ * The portal's sidebar (copied from the Management Portal), with "AI Workspace" replaced by "Agent Registry".
+ * Only Agent Registry is built in this mock; every other entry opens a placeholder page (app/[...slug]/page.tsx).
+ * Agent Registry holds a "Components" group, so the sidebar nests three levels (Platform > Agent Registry > Components > Tools).
+ */
+const agentRegistry: NavItem = {
+  label: "Agent Registry",
+  icon: itemIcon(BrainCircuit),
+  children: [
+    { label: "My tasks", href: "/registry/tasks", icon: itemIcon(ListTodo) },
+    { label: "Agents", href: "/registry/agents", icon: itemIcon(Bot) },
+    {
+      label: "Components",
+      icon: itemIcon(Boxes),
+      children: VISIBLE_COMPONENT_KINDS.map((kind) => ({ label: KIND_PLURAL[kind], href: componentHref(kind), icon: itemIcon(KIND_ICON[kind]) })),
+    },
+    ...(SHOW_DELIVERY ? [{ label: "Releases", href: "/registry/releases", icon: itemIcon(Package) }] : []),
+    ...(SHOW_DELIVERY && SHOW_ENVIRONMENTS_PAGE ? [{ label: "Environments", href: "/registry/environments", icon: itemIcon(Layers) }] : []),
+    ...(SHOW_EMERGENCY_STOP ? [{ label: "Revoke", href: "/registry/emergency", icon: itemIcon(ShieldAlert) }] : []),
+    { label: "Audit & Changes", href: "/registry/audit", icon: itemIcon(Activity) },
+  ],
+};
+
 export const navSections: NavSection[] = [
   {
-    title: "Agent Registry",
-    icon: sectionIcon(BrainCircuit),
+    title: "Dashboard",
+    icon: sectionIcon(LayoutDashboard),
     children: [
-      { label: "My tasks", href: "/registry/tasks", icon: itemIcon(ListTodo) },
-      { label: "Agents", href: "/registry/agents", icon: itemIcon(Bot) },
-      { label: "Components", href: "/registry/components", icon: itemIcon(Boxes) },
+      { label: "Usage Dashboard", href: "/dashboard/usage", icon: itemIcon(BarChart3) },
+      { label: "Health & Alerts", href: "/dashboard/services-health", icon: itemIcon(HeartPulse) },
+      { label: "Subscription Alerts", href: "/dashboard/subscription-alerts", icon: itemIcon(Bell) },
     ],
   },
-  ...(SHOW_DELIVERY
-    ? [{
-        title: "Delivery",
-        icon: sectionIcon(Rocket),
-        children: [
-          { label: "Releases", href: "/registry/releases", icon: itemIcon(Package) },
-          { label: "Environments", href: "/registry/environments", icon: itemIcon(Layers) },
-        ],
-      }]
-    : []),
   {
-    title: "Audit & Changes",
-    href: "/registry/audit",
+    title: "Platform",
+    icon: sectionIcon(Network),
+    children: [
+      { label: "Client Account", href: "/platform/client-account", icon: itemIcon(UserCheck) },
+      { label: "Client Teams", href: "/platform/client-teams", icon: itemIcon(Users) },
+      { label: "Partners", href: "/platform/partners", icon: itemIcon(Handshake) },
+      { label: "AI Resource Catalog", href: "/platform/ai-resource-catalog", icon: itemIcon(Cpu) },
+      { label: "Infra Resources", href: "/platform/infra-resources", icon: itemIcon(Database) },
+      {
+        label: "Access Management",
+        icon: itemIcon(ShieldCheck),
+        children: [
+          { label: "Permissions", href: "/platform/access-management/permissions", icon: itemIcon(KeyRound) },
+          { label: "Roles", href: "/platform/access-management/roles", icon: itemIcon(Users) },
+          { label: "Role Assignments", href: "/platform/access-management/role-assignments", icon: itemIcon(UserCheck) },
+          { label: "Teams", href: "/platform/access-management/teams", icon: itemIcon(Users) },
+          { label: "SoD Rules", href: "/platform/access-management/sod-rules", icon: itemIcon(ShieldAlert) },
+        ],
+      },
+      { label: "Knowledge Base", href: "/platform/knowledge-base", icon: itemIcon(BookOpen) },
+      { label: "Bots", href: "/platform/bots", icon: itemIcon(Bot) },
+      agentRegistry,
+    ],
+  },
+  {
+    title: "Engage AI",
+    icon: sectionIcon(NamedIcon["product.engage"]),
+    children: [
+      { label: "Knowledge Area", href: "/products/engage-ai/knowledge-area", icon: itemIcon(BookOpen) },
+      { label: "Activity Log", href: "/products/engage-ai/activity-log", icon: itemIcon(Activity) },
+      { label: "Clear Cache", href: "/products/engage-ai/clear-cache", icon: itemIcon(Eraser) },
+    ],
+  },
+  {
+    title: "Docs AI",
+    icon: sectionIcon(NamedIcon["product.docs"]),
+    children: [{ label: "Agents", href: "/products/docs-ai/agents", icon: itemIcon(Bot) }],
+  },
+  {
+    title: "Insights AI",
+    icon: sectionIcon(NamedIcon["product.insights"]),
+    children: [{ label: "Agents", href: "/products/insights-ai/agents", icon: itemIcon(Bot) }],
+  },
+  {
+    title: "Activity Logs",
+    href: "/activity-logs",
     icon: sectionIcon(Activity),
   },
 ];
@@ -87,7 +148,10 @@ interface SidebarProps {
 const transitionFor = (props: string[]) =>
   props.map((p) => `${p} ${motion.duration.base}ms ${motion.easing.standard}`).join(", ");
 
-const rowSx = (active: boolean, depth: 0 | 1 | 2) => ({
+type Depth = 0 | 1 | 2 | 3;
+const INDENT: Record<Depth, string> = { 0: `${ICON_PAD_LEFT}px`, 1: "34px", 2: "50px", 3: "66px" };
+
+const rowSx = (active: boolean, depth: Depth) => ({
   position: "relative" as const,
   display: "flex",
   alignItems: "center",
@@ -96,7 +160,7 @@ const rowSx = (active: boolean, depth: 0 | 1 | 2) => ({
   width: `calc(100% - ${ROW_INSET_X * 2}px)`,
   mx: `${ROW_INSET_X}px`,
   minHeight: depth === 0 ? ROW_HEIGHT : 34,
-  pl: depth === 0 ? `${ICON_PAD_LEFT}px` : depth === 1 ? "34px" : "50px",
+  pl: INDENT[depth],
   pr: "10px",
   borderRadius: "8px",
   textAlign: "left" as const,
@@ -126,7 +190,7 @@ const rowSx = (active: boolean, depth: 0 | 1 | 2) => ({
   },
 });
 
-const labelSx = (expanded: boolean, depth: 0 | 1 | 2, active: boolean) => ({
+const labelSx = (expanded: boolean, depth: Depth, active: boolean) => ({
   flex: 1,
   minWidth: 0,
   overflow: "hidden",
@@ -180,13 +244,13 @@ export default function Sidebar({
     [pathname],
   );
 
+  /** The best-matching item at any depth below these children (so a nested group knows it holds the page). */
   const getActiveChild = useCallback(
-    (children?: NavItem[]) => {
+    (children?: NavItem[]): NavItem | null => {
       if (!children) return null;
       return children.reduce((best, current) => {
-        if (current.href && (pathname === current.href || pathname.startsWith(current.href + "/"))) {
-          if (!best || !best.href || current.href.length > best.href.length) return current;
-        }
+        const candidate = current.href && (pathname === current.href || pathname.startsWith(current.href + "/")) ? current : getActiveChild(current.children);
+        if (candidate?.href && (!best?.href || candidate.href.length > best.href.length)) return candidate;
         return best;
       }, null as NavItem | null);
     },
@@ -213,13 +277,15 @@ export default function Sidebar({
     const next: Record<string, boolean> = {};
     navSections.forEach((section) => {
       let sectionActive = !!(section.href && isActive(section.href));
-      section.children?.forEach((item) => {
+      const visit = (item: NavItem) => {
         if (item.href && isActive(item.href)) sectionActive = true;
         if (item.children && getActiveChild(item.children)) {
           sectionActive = true;
           next[item.label] = true;
+          item.children.forEach(visit);
         }
-      });
+      };
+      section.children?.forEach(visit);
       if (sectionActive) next[section.title] = true;
     });
     return next;
@@ -288,7 +354,7 @@ export default function Sidebar({
 
   /* ── Rows ── */
 
-  const renderLeaf = (item: NavItem, depth: 1 | 2) => {
+  const renderLeaf = (item: NavItem, depth: Depth) => {
     const active = item.href === activeHref;
     return (
       <ButtonBase
@@ -311,7 +377,7 @@ export default function Sidebar({
     );
   };
 
-  const renderGroupItem = (item: NavItem) => {
+  const renderGroupItem = (item: NavItem, depth: Depth = 1): React.ReactNode => {
     const open = isOpen(item.label);
     const regionId = `${idPrefix}-${item.label.replace(/\s+/g, "-")}`;
     const groupActive = !!getActiveChild(item.children);
@@ -322,10 +388,10 @@ export default function Sidebar({
           aria-expanded={open}
           aria-controls={regionId}
           tabIndex={expanded ? 0 : -1}
-          sx={{ ...rowSx(false, 1), ...(groupActive && { color: "var(--ix-text)" }) }}
+          sx={{ ...rowSx(false, depth), ...(groupActive && { color: "var(--ix-text)" }) }}
         >
           {item.icon && <Box className="nav-icon">{item.icon}</Box>}
-          <Typography component="span" sx={labelSx(expanded, 1, groupActive)}>
+          <Typography component="span" sx={labelSx(expanded, depth, groupActive)}>
             {item.label}
           </Typography>
           <Box sx={chevronSx(expanded, open)}>
@@ -334,7 +400,10 @@ export default function Sidebar({
         </ButtonBase>
         <Collapse in={expanded && open} timeout="auto" id={regionId}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: "2px", pt: "2px" }}>
-            {item.children!.map((sub) => renderLeaf(sub, 2))}
+            {item.children!.map((sub) => {
+              const next = Math.min(depth + 1, 3) as Depth;
+              return sub.children?.length ? renderGroupItem(sub, next) : renderLeaf(sub, next);
+            })}
           </Box>
         </Collapse>
       </React.Fragment>
@@ -414,7 +483,7 @@ export default function Sidebar({
 
   const flyoutSection = flyout?.section;
   const flyoutItems: React.ReactNode[] = [];
-  flyoutSection?.children?.forEach((item) => {
+  const pushFlyout = (item: NavItem) => {
     if (item.children?.length) {
       flyoutItems.push(
         <ListSubheader
@@ -424,11 +493,12 @@ export default function Sidebar({
           {item.label}
         </ListSubheader>,
       );
-      item.children.forEach((sub) => flyoutItems.push(renderFlyoutItem(sub)));
+      item.children.forEach(pushFlyout);
     } else {
       flyoutItems.push(renderFlyoutItem(item));
     }
-  });
+  };
+  flyoutSection?.children?.forEach(pushFlyout);
 
   function renderFlyoutItem(item: NavItem) {
     const active = item.href === activeHref;

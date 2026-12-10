@@ -12,8 +12,11 @@ import { useMockUser } from "@/context/MockUserContext";
 import { registry } from "@/lib/registry/api";
 import { useRegistryQuery } from "@/lib/registry/hooks";
 import type { Release } from "@/lib/registry/types";
-import { ActiveBadge, Digest, EnvBadge, PageShell, RegistryErrorPanel, RevokedBadge, formatDate, person, shortId } from "@/components/registry/ui";
+import { SharedBadge } from "@/app/shared/common/UIComponents";
+import { Digest, EnvBadge, PageShell, RegistryErrorPanel, RevokedBadge, SectionTitle, formatDate, person, shortId } from "@/components/registry/ui";
 import { loadAliases } from "@/components/registry/data";
+import { LiveAliases } from "@/components/registry/LiveAliases";
+import type { Environment } from "@/lib/registry/types";
 
 type Row = Release & Record<string, unknown> & { aliasNames: string[]; roots: string };
 
@@ -32,18 +35,18 @@ export default function ReleasesPage() {
 
   const rows: Row[] = useMemo(() => (query.data?.releases ?? []).map((release) => ({
     ...release,
-    aliasNames: (query.data?.aliases ?? []).filter((item) => item.alias.releaseId === release.releaseId).map((item) => `${item.alias.environment}/${item.alias.alias}`),
+    aliasNames: (query.data?.aliases ?? []).filter((item) => item.alias.releaseId === release.releaseId).map((item) => item.alias.environment.toUpperCase()),
     roots: release.items.filter((item) => item.kind === "Agent").map((item) => `${item.name}@${item.version}`).join(", "),
   })), [query.data]);
 
   const needle = search.trim().toLowerCase();
   const shown = rows.filter((row) =>
     (!chosen.env?.length || chosen.env.includes(row.environment)) &&
-    (!chosen.status?.length || chosen.status.includes(row.revokedAt ? "revoked" : "sealed")) &&
+    (!chosen.status?.length || chosen.status.includes(row.revokedAt ? "revoked" : row.aliasNames.length ? "live" : "sealed")) &&
     (!needle || [row.releaseId, row.roots, row.notes ?? "", row.manifestDigest].some((text) => text.toLowerCase().includes(needle))));
   const filters: FilterConfig[] = [
     { id: "env", label: "Environment", type: "chips", options: ["dev", "test", "stg", "prod"].map((value) => ({ value, label: value.toUpperCase() })), value: chosen.env ?? [], onChange: (value: string[]) => setChosen((c) => ({ ...c, env: value })) },
-    { id: "status", label: "Status", type: "chips", options: [{ value: "sealed", label: "Sealed" }, { value: "revoked", label: "Revoked" }], value: chosen.status ?? [], onChange: (value: string[]) => setChosen((c) => ({ ...c, status: value })) },
+    { id: "status", label: "Status", type: "chips", options: [{ value: "live", label: "Live" }, { value: "sealed", label: "Not live" }, { value: "revoked", label: "Revoked" }], value: chosen.status ?? [], onChange: (value: string[]) => setChosen((c) => ({ ...c, status: value })) },
   ];
   const lastPage = Math.max(0, Math.ceil(shown.length / rowsPerPage) - 1);
 
@@ -52,15 +55,22 @@ export default function ReleasesPage() {
     { id: "environment", label: "Environment", disableTooltip: true, renderCell: (row) => <EnvBadge env={row.environment} size="sm" /> },
     { id: "roots", label: "Agents", maxWidth: 280, renderCell: (row, highlight) => <span className="font-mono text-[12px]">{highlight(row.roots || "-")}</span> },
     { id: "items", label: "Items", renderCell: (row) => <span className="text-[#475569]">{row.items.length}</span> },
-    { id: "aliasNames", label: "Aliases", disableTooltip: true, renderCell: (row) => (row.aliasNames.length ? <span className="font-mono text-[12px] font-semibold text-[#f4513b]">{row.aliasNames.join(", ")}</span> : <span className="text-xs text-[#64748b]">-</span>) },
     { id: "manifestDigest", label: "Manifest", disableTooltip: true, renderCell: (row) => <Digest value={row.manifestDigest} /> },
-    { id: "status", label: "Status", disableTooltip: true, renderCell: (row) => (row.revokedAt ? <RevokedBadge /> : <ActiveBadge label="Sealed" />) },
+    { id: "status", label: "Status", disableTooltip: true, renderCell: (row) => (row.revokedAt ? <RevokedBadge /> : row.aliasNames.length
+      ? <SharedBadge variant="success" size="sm">Live</SharedBadge>
+      : <SharedBadge variant="secondary" size="sm">Not live</SharedBadge>) },
     { id: "createdAt", label: "Created", renderCell: (row) => <Box component="span" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatDate(row.createdAt)}<br /><span className="text-[11px]">{person(row.createdBy)}</span></Box> },
   ];
 
   return (
     <PageShell>
       <PageHeader title="Releases" subtitle="Sealed sets of exact published versions for one environment. Never edited, only revoked." Icon={Package} />
+      <div className="mb-9 mt-1">
+        <SectionTitle title="Live now" description="The release each environment is running. Click a card to show only that environment's releases." />
+        <LiveAliases selected={chosen.env as Environment[] | undefined}
+          onSelect={(environment) => { setPage(0); setChosen((c) => ({ ...c, env: c.env?.length === 1 && c.env[0] === environment ? [] : [environment] })); }} />
+      </div>
+      <SectionTitle title="All releases" description="Every sealed release, newest first." />
       {query.error ? <RegistryErrorPanel error={query.error} /> : null}
       <TableToolbar search={search} onSearchChange={(value) => { setSearch(value); setPage(0); }} searchPlaceholder="Search releases..."
         filters={filters} activeFilterCount={Object.values(chosen).filter((v) => v.length).length} onClearFilters={() => setChosen({})} filterResultCount={shown.length}

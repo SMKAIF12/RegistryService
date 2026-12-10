@@ -13,6 +13,8 @@ All data lives in the browser (localStorage). Use **Mock settings** (flask icon 
 
 ## Pages
 
+The sidebar is the portal's own (Dashboard, Platform, Engage AI, Docs AI, Insights AI, Activity Logs). Under **Platform ▸ Agent Registry** (in place of the portal's AI Workspace) are all the pages below. Every other entry opens a "not built in this mock" placeholder.
+
 | Route | What it does | Registry calls |
 |---|---|---|
 | `/registry/agents` | Agent list (the guide's catalogue screen; `/registry` opens it): search, filters, state of latest version, where it is live | `GET /entries?kind=Agent`, `GET …/versions` |
@@ -21,19 +23,20 @@ All data lives in the browser (localStorage). Use **Mock settings** (flask icon 
 | `/registry/agents/[entryId]/versions/new` | New version, starting from an existing one | `POST /entries/{id}/versions` |
 | `/registry/agents/[entryId]/versions/[version]` | Version detail: lifecycle stepper and actions, definition, dependencies, dependents, raw JSON, history | `…/validations`, `/approvals`, `/publications`, `/deprecations`, `/retirements`, `/revocations`, `…/dependents` |
 | `/registry/agents/[entryId]/versions/[version]/edit` | Edit an unpublished version (sends it back to DRAFT) | `PATCH …/versions/{version}` with `expectedRevision` |
-| `/registry/components` | Model profiles, tools, policies, connectors, pool policies, with lifecycle actions in a drawer | `GET /entries?kind=…`, lifecycle routes |
-| `/registry/releases` | Release list | `GET /releases` |
+| `/registry/components/{model-profiles, tools, policies, connectors, pool-policies}` | One table per component kind (sidebar: Platform ▸ Agent Registry ▸ Components ▸ Model profiles, Tools, Policies, Connectors; Pool policies is hidden by `SHOW_POOL_POLICIES` but its page still opens by URL), with two kind-specific columns from the newest version's spec and the lifecycle drawer. Create forms come later (the Create button is disabled). `/registry/components?entry=` forwards to the right kind | `GET /entries?kind=…`, `GET …/versions`, `GET …/versions/{version}`, lifecycle routes |
+| `/registry/releases` | "Live now" cards for dev / test / stg / prod (the release live in each, i.e. the `live` alias; Move, Roll back, History; click a card to filter), then the release list | `GET /releases`, `GET`/`PUT …/aliases/{alias}`, `GET /changes` |
 | `/registry/releases/new` | Wizard: environment → root agents → runtime and bindings → review, with a preview of the dependencies the server adds | `POST /releases` |
 | `/registry/releases/[releaseId]` | Release detail: sealed items, bindings, aliases; promote and revoke | `GET /releases/{id}`, `PUT …/aliases/{alias}`, `POST /releases/{id}/revocations` |
-| `/registry/environments` | dev / test / stg / prod boards with the `live` alias (as in the guide's `prod/live`): move, roll back, history | `GET`/`PUT …/aliases/{alias}`, `GET /changes` |
+| `/registry/environments` | Hidden (`SHOW_ENVIRONMENTS_PAGE` in `lib/features.ts`); the same cards now sit on Releases. dev / test / stg / prod boards with the `live` alias (as in the guide's `prod/live`): move, roll back, history | `GET`/`PUT …/aliases/{alias}`, `GET /changes` |
+| `/registry/emergency` | Revoke (emergency stop) in one place: pick an unsafe version (any kind) or release, see the live aliases, releases and dependents it stops, revoke it, then move each affected alias to a suggested good release. `?version=` / `?release=` open it preselected | `GET /entries`, `GET …/versions`, `GET /releases`, `GET …/aliases/{alias}`, `GET …/dependents`, `POST …/revocations`, `POST /releases/{id}/revocations`, `PUT …/aliases/{alias}` |
 | `/registry/audit` | Audit trail (filters, cursor paging) and the change-events feed (polling with a stored cursor) | `GET /audit-events`, `GET /changes` |
 
 ## Try these flows
 
 1. **Separation of duties.** Act as *Priya* (author) and open `hr-policy-helper@1.0.0`: Approve is disabled. Switch to *Arjun* and approve it, then switch to *Karthik* and publish it.
-2. **Dependency not published.** `vendor-onboarding@2.0.0` pins `o3-reasoning@0.9.0`, which is only APPROVED. Validate fails with `DEPENDENCY_NOT_PUBLISHED`. Publish the profile in Components, then validate again.
-3. **Release and promote.** Publish `invoice-assistant@1.2.0`, create a release for `stg`, then promote `stg/live`. Roll back from Environments.
-4. **Emergency stop.** As *Kavya* (admin), open a version's Dependents tab to see the impact, then revoke it. For a bad bundle, revoke the release and move the alias to a good one.
+2. **Dependency not published.** `vendor-onboarding@2.0.0` pins `o3-reasoning@0.9.0`, which is only APPROVED. Validate fails with `DEPENDENCY_NOT_PUBLISHED`. Publish the profile in Agent Registry ▸ Components ▸ Model profiles, then validate again.
+3. **Release and promote.** Publish `invoice-assistant@1.2.0`, create a release for `stg`, then promote `stg/live`. Roll back from the `stg/live` card at the top of Releases.
+4. **Revoke.** (The Revoke page is hidden for now: set `SHOW_EMERGENCY_STOP = true` in `lib/features.ts`.) As *Kavya* (admin), open **Revoke** in the sidebar and pick the tool `send-email@1.0.0`: the impact shows `prod/live` and `stg/live` stopping and `email-triage@2.0.0` built on it. Revoke it. Step 3 suggests the older prod release (email triage 1.0, without send-email) for `prod/live`; `stg` has no good release, so it links to creating one. For a bad bundle, switch to **A release** instead.
 5. **On hold.** Deprecate `invoice-assistant@1.0.0`, then try to retire it: `409 VERSION_ON_HOLD`, because `prod/live` still serves it.
 
 ## Kept to the documents

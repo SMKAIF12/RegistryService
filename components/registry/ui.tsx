@@ -4,8 +4,9 @@ import React, { useId, useState, type ReactNode } from "react";
 import dayjs from "dayjs";
 import { Box, Dialog, TextField } from "@mui/material";
 import {
-  Ban, Bot, CheckCircle2, CircleDashed, Check, Copy, Cpu, Archive, Gauge, Plug, ShieldCheck, Sparkles, Wrench, XCircle, BadgeCheck, CircleAlert, X,
+  Ban, CheckCircle2, CircleDashed, Check, Copy, Archive, Sparkles, XCircle, BadgeCheck, CircleAlert, X,
 } from "lucide-react";
+import { KIND_ICON } from "./componentKinds";
 import PortalLayout from "@/app/shared/layout/PortalLayout";
 import { SharedBadge } from "@/app/shared/common/UIComponents";
 import { AppButton } from "@/app/shared/common/ActionButton";
@@ -56,7 +57,7 @@ export function EnvBadge({ env, size = "default" }: { env: Environment; size?: "
   return <SharedBadge variant={ENV_STYLE[env]} size={size} className="uppercase tracking-wide">{env}</SharedBadge>;
 }
 
-export const KIND_ICON: Record<Kind, React.ElementType> = { Agent: Bot, Tool: Wrench, ModelProfile: Cpu, Policy: ShieldCheck, Connector: Plug, PoolPolicy: Gauge };
+export { KIND_ICON };
 export const KIND_LABEL: Record<Kind, string> = { Agent: "Agent", Tool: "Tool", ModelProfile: "Model profile", Policy: "Policy", Connector: "Connector", PoolPolicy: "Pool policy" };
 export function KindBadge({ kind }: { kind: Kind }) {
   const Icon = KIND_ICON[kind];

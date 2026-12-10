@@ -113,7 +113,7 @@ export default function Header({ onMenuClick }: Readonly<HeaderProps>) {
               <Box sx={{ px: 2.25, mt: "-26px", pb: 1.5, position: "relative" }}>
                 <Avatar sx={{ ...avatarSx(52), borderRadius: "16px", background: "linear-gradient(140deg, #ff8a70, #d63d28)", color: "#fff", border: "3px solid", borderColor: "background.paper" }}>{userInitials}</Avatar>
                 <Typography className="mp-display" sx={{ mt: 1, fontSize: 16, fontWeight: 700 }}>{user.name}</Typography>
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>{user.id}</Typography>
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>{user.title}</Typography>
                 <Typography sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>Roles: {roleText(user.roles)}</Typography>
               </Box>
             </Box>
